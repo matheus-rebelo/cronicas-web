@@ -11,3 +11,4 @@ Alterações relevantes do projeto serão registradas aqui. Formato e política 
 - Reorganizada a especificação principal no `README.md` e renomeados os documentos complementares para a estrutura temática definida.
 - Refatorados requisitos e casos de uso para reduzir duplicação, com tabelas de correspondência de identificadores e decisões pendentes centralizadas no planejamento.
 - Simplificada a documentação: especificação e regras de negócio consolidadas no README; arquitetura e fluxos essenciais agrupados nos documentos técnicos; mantido o backlog candidato até transferência para GitHub Issues.
+- Inicializado Next.js App Router com TypeScript estrito, Tailwind CSS, ESLint, clientes Supabase preparados e telas demonstrativas sem autenticação ou dados reais.

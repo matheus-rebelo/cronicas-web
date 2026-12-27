@@ -2,7 +2,7 @@
 
 > Aplicação web privada para gerenciamento de fichas de personagens do Sistema das Crônicas.
 
-**Versão documental:** 0.1.0 · **Status:** planejamento · **Metodologia:** desenvolvimento incremental
+**Versão:** 0.1.0 · **Status:** implementação inicial · **Metodologia:** desenvolvimento incremental
 
 ## 1. Apresentação
 
@@ -158,4 +158,14 @@ GitHub Issues será usado para detalhar tarefas, critérios de aceitação e aco
 
 ## 11. Instalação e execução
 
-A aplicação ainda não foi implementada nem configurada. Não existem comandos validados de instalação ou execução; serão documentados após a etapa de infraestrutura. Não incluir credenciais reais no repositório.
+A aplicação inicial usa Node.js 20.9 ou superior e npm. Na raiz do repositório:
+
+```powershell
+npm.cmd install
+Copy-Item .env.example .env.local
+npm.cmd run dev
+```
+
+Para produção local, use `npm.cmd run build` e `npm.cmd start`. Verificações disponíveis: `npm.cmd run typecheck` e `npm.cmd run lint`.
+
+O `.env.local` deve conter `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, obtidas no projeto Supabase autorizado. Não coloque valores reais no `.env.example` nem versione `.env.local`. Sem essas variáveis, a interface continua navegável, mas as funções Supabase não podem ser chamadas. Login, persistência e proteção de rotas ainda não estão implementados.

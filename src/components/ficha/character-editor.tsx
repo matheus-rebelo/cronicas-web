@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { ATTRIBUTE_CATALOG, DEFENSE_AND_MOVEMENT_BY_AGILITY, DIE_CATALOG, ETHNICITY_CATALOG, LEARNING_DICE_BY_MIND, ORIGIN_CATALOG, PROFILE_CATALOG, SKILL_CATALOG, TALENT_CATALOG, TRAINING_CATALOG } from "@/data/rpg-catalogs";
 import {
   archiveMasterCharacter,
   deleteMasterCharacter,
@@ -10,9 +11,35 @@ import {
   saveMasterCharacter,
 } from "@/app/mestre/personagens/actions";
 import { savePlayerCharacter } from "@/app/jogador/personagens/actions";
+import { CatalogEntryList } from "@/components/ficha/catalog-entry-list";
+import { CatalogSelectField, type CatalogOption } from "@/components/ficha/catalog-select-field";
+import { CreationGuide } from "@/components/ficha/creation-guide";
+import { CharacterPortrait } from "@/components/ficha/character-portrait";
+import { AttributeDicePool, DiceReferencePool, DieSelector } from "@/components/ficha/die-selector";
 import { FormField } from "@/components/ficha/form-field";
+import { InfoHint } from "@/components/ui/info-hint";
+import { SkillEntryEditor } from "@/components/ficha/skill-entry-editor";
 import { SectionCard } from "@/components/ui/section-card";
-import type { CharacterEditorValue, CharacterProfileOption } from "@/types/characters";
+import { TrainingAbilityEditor } from "@/components/ficha/training-ability-editor";
+import type { CharacterEditorValue, CharacterProfileOption, ManualSkillEntry } from "@/types/characters";
+
+const attributeLabels = Object.fromEntries(ATTRIBUTE_CATALOG.map((attribute) => [attribute.id, attribute.label]));
+const profileOptions: CatalogOption[] = PROFILE_CATALOG.map((profile) => ({ value: profile.name, label: profile.name }));
+const profileAbilityOptions: CatalogOption[] = PROFILE_CATALOG.map((profile) => ({ value: profile.ability, label: profile.ability }));
+const ethnicityOptions: CatalogOption[] = ETHNICITY_CATALOG.map((entry) => ({ value: entry.name, label: entry.name, description: entry.description }));
+const originOptions: CatalogOption[] = ORIGIN_CATALOG.map((entry) => ({ value: entry.name, label: entry.name, description: entry.description }));
+const skillOptions: CatalogOption[] = SKILL_CATALOG.map((entry) => ({
+  value: entry.name,
+  label: entry.attribute ? `${attributeLabels[entry.attribute]} · ${entry.name}` : entry.name,
+  description: entry.specialty ? "Esta perícia exige especialidade no nome, conforme as regras." : undefined,
+}));
+const talentOptions: CatalogOption[] = TALENT_CATALOG.map((entry) => ({ value: entry.name, label: entry.name, description: entry.description }));
+const trackOptions: CatalogOption[] = TRAINING_CATALOG.map((entry) => ({ value: entry.track, label: entry.track }));
+const trainingAbilityOptions: CatalogOption[] = TRAINING_CATALOG.flatMap((entry) => entry.abilities.map((ability) => ({
+  value: ability.name,
+  label: `${entry.track} · ${ability.name}`,
+  description: ability.description,
+})));
 
 type CharacterEditorProps = {
   initial: CharacterEditorValue;
@@ -26,6 +53,7 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
   const [savedSnapshot, setSavedSnapshot] = useState(() => JSON.stringify(initial));
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [guideOpen, setGuideOpen] = useState(false);
   const isMaster = mode === "mestre";
   const dirty = useMemo(() => JSON.stringify(form) !== savedSnapshot, [form, savedSnapshot]);
 
@@ -44,25 +72,46 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
     setFeedback(null);
   }
 
-  function setMechanics(key: string, value: string) {
-    setForm((current) => {
-      if (["fisico", "agilidade", "mente", "alma"].includes(key)) {
-        return { ...current, mechanics: { ...current.mechanics, attributes: { ...current.mechanics.attributes, [key]: value } } };
-      }
-      if (key === "naturalDefense" || key === "displacement") {
-        return { ...current, mechanics: { ...current.mechanics, derived: { ...current.mechanics.derived, [key]: value } } };
-      }
-      return { ...current, mechanics: { ...current.mechanics, [key]: value } };
-    });
+  function setAttribute(key: keyof CharacterEditorValue["mechanics"]["attributes"], value: string) {
+    setForm((current) => ({ ...current, mechanics: { ...current.mechanics, attributes: { ...current.mechanics.attributes, [key]: value } } }));
     setFeedback(null);
   }
 
-  function setPlayerData(key: string, value: string) {
+  function setDerived(key: keyof CharacterEditorValue["mechanics"]["derived"], value: string) {
+    setForm((current) => ({ ...current, mechanics: { ...current.mechanics, derived: { ...current.mechanics.derived, [key]: value } } }));
+    setFeedback(null);
+  }
+
+  function setMechanicsText(key: "legacySkills" | "legacySpecializations" | "ethnicity" | "ethnicTalent" | "ethnicChoices" | "origin" | "profile" | "profileAbility" | "legacyTrainingTracks" | "legacyTalents" | "legacyAbilities" | "level", value: string) {
+    setForm((current) => ({ ...current, mechanics: { ...current.mechanics, [key]: value } }));
+    setFeedback(null);
+  }
+
+  function setSkillEntries(key: "originSkills" | "learningSkills" | "additionalSkills", value: ManualSkillEntry[]) {
+    setForm((current) => ({ ...current, mechanics: { ...current.mechanics, [key]: value } }));
+    setFeedback(null);
+  }
+
+  function setMechanicsStrings(key: "originSkillOptions" | "trainingTrackSelections" | "talentSelections", value: string[]) {
+    setForm((current) => ({ ...current, mechanics: { ...current.mechanics, [key]: value } }));
+    setFeedback(null);
+  }
+
+  function setTrainingAbilities(value: CharacterEditorValue["mechanics"]["trainingAbilities"]) {
+    setForm((current) => ({ ...current, mechanics: { ...current.mechanics, trainingAbilities: value } }));
+    setFeedback(null);
+  }
+
+  function setPlayerData(
+    key: Exclude<keyof CharacterEditorValue["playerData"], "resources"> | keyof CharacterEditorValue["playerData"]["resources"],
+    value: string,
+  ) {
     setForm((current) => {
-      if (["pv", "pe", "pm", "moral", "copper", "silver", "gold", "modifiers"].includes(key)) {
-        return { ...current, playerData: { ...current.playerData, resources: { ...current.playerData.resources, [key]: value } } };
+      if (["pv", "pvMax", "pe", "peMax", "pm", "pmMax", "moral", "copper", "silver", "gold", "modifiers"].includes(key)) {
+        const resourceKey = key as keyof CharacterEditorValue["playerData"]["resources"];
+        return { ...current, playerData: { ...current.playerData, resources: { ...current.playerData.resources, [resourceKey]: value } } };
       }
-      return { ...current, playerData: { ...current.playerData, [key]: value } };
+      return { ...current, playerData: { ...current.playerData, [key as Exclude<keyof CharacterEditorValue["playerData"], "resources">]: value } };
     });
     setFeedback(null);
   }
@@ -71,7 +120,7 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
     setForm((current) => ({
       ...current,
       items: current.items.map((item, itemIndex) => itemIndex === index ? { ...item, [key]: value } : item),
-    }));
+}));
     setFeedback(null);
   }
 
@@ -169,8 +218,31 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
     }
   }
 
+  const selectedOrigin = ORIGIN_CATALOG.find((entry) => entry.name === form.mechanics.origin);
+  const originSkillOptions = selectedOrigin?.skillOptions.length
+    ? selectedOrigin.skillOptions
+    : form.mechanics.originSkillOptions.filter((option) => option.trim().length > 0);
+  const originSkillSelectOptions: CatalogOption[] = originSkillOptions.map((name) => ({ value: name, label: name }));
+  const selectedOriginSkillNames = new Set(form.mechanics.originSkills.map((entry) => entry.name.trim().toLocaleLowerCase()).filter(Boolean));
+  const learningSkillSelectOptions = skillOptions.filter((option) => !selectedOriginSkillNames.has(option.value.trim().toLocaleLowerCase()));
+  const duplicateLearningSkills = form.mechanics.learningSkills
+    .map((entry) => entry.name.trim())
+    .filter((name) => name && selectedOriginSkillNames.has(name.toLocaleLowerCase()));
+  const selectedProfile = PROFILE_CATALOG.find((profile) => profile.name === form.mechanics.profile);
+  const learningDiceReference = LEARNING_DICE_BY_MIND[form.mechanics.attributes.mente];
+  const visibleOriginSkillOptions = Array.from(
+    { length: Math.max(4, form.mechanics.originSkillOptions.length) },
+    (_, index) => form.mechanics.originSkillOptions[index] ?? "",
+  );
+
   return (
+    <div className={guideOpen ? "grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(340px,0.8fr)]" : "block"}>
     <form onSubmit={(event) => { event.preventDefault(); void save(); }} className="space-y-5">
+      <div className="flex justify-end">
+        <button type="button" aria-expanded={guideOpen} onClick={() => setGuideOpen((open) => !open)} className="rounded-md border border-[var(--border)] px-3 py-2 text-sm text-[var(--accent)] hover:border-[var(--accent)]">
+          {guideOpen ? "Ocultar guia de criação" : "Guia de Criação"}
+        </button>
+      </div>
       {isMaster ? (
         <SectionCard title="Identificação">
           <div className="grid gap-4 sm:grid-cols-2">
@@ -209,26 +281,173 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
         </SectionCard>
       )}
 
-      <SectionCard title="Atributos e características">
-        <p className="mb-4 text-xs text-[var(--muted)]">Valores manuais. Nenhum cálculo, concessão ou compatibilidade é aplicado.</p>
-        <div className="grid gap-4 sm:grid-cols-2">
-          {([
-            ["fisico", "Físico"], ["agilidade", "Agilidade"], ["mente", "Mente"], ["alma", "Alma"],
-          ] as const).map(([key, label]) => (
-            <FormField key={key} id={`attribute-${key}`} label={label} value={form.mechanics.attributes[key]} readOnly={!isMaster} onChange={isMaster ? (value) => setMechanics(key, value) : undefined} />
-          ))}
-          <FormField id="skills" label="Perícias (uma por linha, valores livres)" value={form.mechanics.skills} multiline readOnly={!isMaster} onChange={isMaster ? (value) => setMechanics("skills", value) : undefined} />
-          <FormField id="specializations" label="Especializações" value={form.mechanics.specializations} multiline readOnly={!isMaster} onChange={isMaster ? (value) => setMechanics("specializations", value) : undefined} />
-          <FormField id="ethnicity" label="Etnia / ramificação" value={form.mechanics.ethnicity} readOnly={!isMaster} onChange={isMaster ? (value) => setMechanics("ethnicity", value) : undefined} />
-          <FormField id="origin" label="Origem" value={form.mechanics.origin} readOnly={!isMaster} onChange={isMaster ? (value) => setMechanics("origin", value) : undefined} />
-          <FormField id="profile" label="Perfil" value={form.mechanics.profile} readOnly={!isMaster} onChange={isMaster ? (value) => setMechanics("profile", value) : undefined} />
-          <FormField id="training-tracks" label="Trilhas de treinamento" value={form.mechanics.trainingTracks} multiline readOnly={!isMaster} onChange={isMaster ? (value) => setMechanics("trainingTracks", value) : undefined} />
-          <FormField id="talents" label="Talentos (uma linha por registro)" value={form.mechanics.talents} multiline readOnly={!isMaster} onChange={isMaster ? (value) => setMechanics("talents", value) : undefined} />
-          <FormField id="abilities" label="Habilidades (uma linha por registro)" value={form.mechanics.abilities} multiline readOnly={!isMaster} onChange={isMaster ? (value) => setMechanics("abilities", value) : undefined} />
-          <FormField id="level" label="Nível" value={form.mechanics.level} readOnly={!isMaster} onChange={isMaster ? (value) => setMechanics("level", value) : undefined} />
-          <FormField id="natural-defense" label="Defesa Natural (manual)" value={form.mechanics.derived.naturalDefense} readOnly={!isMaster} onChange={isMaster ? (value) => setMechanics("naturalDefense", value) : undefined} />
-          <FormField id="displacement" label="Deslocamento (manual)" value={form.mechanics.derived.displacement} readOnly={!isMaster} onChange={isMaster ? (value) => setMechanics("displacement", value) : undefined} />
+      <CharacterPortrait characterId={form.id} path={form.portraitPath} signedUrl={form.portraitUrl} />
+
+      <SectionCard title="Atributos" description="Distribuição inicial orientativa; ajustes manuais do mestre continuam permitidos.">
+        <p className="mb-3 text-xs text-[var(--muted)]">A classificação acompanha o dado selecionado.<InfoHint text="A criação padrão usa d4, d6, d8 e d10 uma vez cada. A interface sinaliza a distribuição, mas não impede exceções editadas pelo mestre." /></p>
+        <AttributeDicePool values={form.mechanics.attributes} />
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          {ATTRIBUTE_CATALOG.map((attribute) => {
+            const value = form.mechanics.attributes[attribute.id];
+            const classification = DIE_CATALOG.find((die) => die.value === value)?.classification;
+            return (
+              <div key={attribute.id} className="rounded-lg border border-[var(--border)] p-3">
+                <DieSelector label={attribute.label} value={value} disabled={!isMaster} onChange={(next) => setAttribute(attribute.id, next)} />
+                <p className="mt-2 text-xs text-[var(--muted)]">Classificação: {classification ?? "não definida"}</p>
+              </div>
+            );
+          })}
         </div>
+      </SectionCard>
+
+      <SectionCard title="Etnia e talento étnico" description="A seleção e as escolhas são manuais; nenhum talento ou efeito é concedido automaticamente.">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <CatalogSelectField id="ethnicity" label="Etnia / ramificação" value={form.mechanics.ethnicity} options={ethnicityOptions} readOnly={!isMaster} onChange={(value) => setMechanicsText("ethnicity", value)} helpText="O catálogo disponível ainda não contém nomes de etnias." />
+          <CatalogSelectField id="ethnic-talent" label="Talento étnico" value={form.mechanics.ethnicTalent} options={talentOptions} readOnly={!isMaster} onChange={(value) => setMechanicsText("ethnicTalent", value)} helpText="Registre manualmente o talento correspondente quando sua descrição oficial estiver disponível." />
+          <div className="sm:col-span-2">
+            <FormField id="ethnic-choices" label="Escolhas adicionais exigidas pelo talento (quando houver)" value={form.mechanics.ethnicChoices} multiline readOnly={!isMaster} onChange={(value) => setMechanicsText("ethnicChoices", value)} />
+          </div>
+        </div>
+        {ETHNICITY_CATALOG.length === 0 ? <p className="mt-3 text-xs text-[var(--muted)]">Nomes e descrições de etnias ainda não constam no documento de regras disponível; valores anteriores foram preservados.</p> : null}
+      </SectionCard>
+
+      <SectionCard title="Perícias">
+        <div className="space-y-5">
+          <div className="grid gap-4 lg:grid-cols-2">
+            <CatalogSelectField id="origin" label="Origem" value={form.mechanics.origin} options={originOptions} readOnly={!isMaster} onChange={(value) => setMechanicsText("origin", value)} helpText="Trocar a origem não altera perícias já registradas." />
+            <FormField id="level" label="Nível" value={form.mechanics.level} readOnly={!isMaster} onChange={(value) => setMechanicsText("level", value)} />
+          </div>
+          {selectedOrigin?.description ? <p className="text-sm text-[var(--muted)]">{selectedOrigin.description}</p> : null}
+
+          {selectedOrigin?.skillOptions.length ? (
+            <div className="rounded-md border border-[var(--border)] p-3 text-sm">
+              <p className="text-xs uppercase tracking-wide text-[var(--muted)]">Perícias disponibilizadas pela origem</p>
+              <p className="mt-2">{selectedOrigin.skillOptions.join(" · ")}</p>
+            </div>
+          ) : (
+            <div className="rounded-md border border-dashed border-[var(--border)] p-3">
+              <p className="mb-3 text-xs text-[var(--muted)]">Os nomes das quatro perícias da origem não constam no catálogo fornecido. Opções anteriores e escolhas registradas são preservadas.</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {visibleOriginSkillOptions.map((value, index) => (
+                  <FormField
+                    key={index}
+                    id={`origin-skill-option-${index}`}
+                    label={`Opção de perícia da origem ${index + 1}`}
+                    value={value}
+                    readOnly={!isMaster}
+                    onChange={isMaster ? (next) => {
+                      const options = [...visibleOriginSkillOptions];
+                      options[index] = next;
+                      setMechanicsStrings("originSkillOptions", options);
+                    } : undefined}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+
+          <SkillEntryEditor
+            label="Perícias de origem"
+            entries={form.mechanics.originSkills}
+            options={originSkillSelectOptions}
+            readOnly={!isMaster}
+            initialSlots={2}
+            onChange={isMaster ? (entries) => setSkillEntries("originSkills", entries) : undefined}
+            guidance="O guia orienta escolher duas das quatro opções: uma com d10 e outra com d8. Isso não bloqueia ajustes manuais."
+          />
+          <DiceReferencePool label="Dados de origem · referência" available={["d10", "d8"]} assigned={form.mechanics.originSkills.map((entry) => entry.die)} />
+
+          <div className="rounded-lg border border-[var(--border)] p-3">
+            <h3 className="text-sm font-semibold">Perícias de aprendizado</h3>
+            {learningDiceReference ? <DiceReferencePool label={`Dados de referência para Mente ${form.mechanics.attributes.mente}`} available={learningDiceReference} assigned={form.mechanics.learningSkills.map((entry) => entry.die)} /> : <p className="mt-2 text-xs text-[var(--muted)]">Registre Mente como d4, d6, d8 ou d10 para consultar a tabela de orientação.</p>}
+            <p className="mt-2 text-xs text-[var(--muted)]">Alterar Mente não apaga nem modifica perícias existentes. Perícias não treinadas utilizam d4.</p>
+          </div>
+
+          <SkillEntryEditor
+            label="Distribuição de aprendizado"
+            entries={form.mechanics.learningSkills}
+            options={learningSkillSelectOptions}
+            readOnly={!isMaster}
+            onChange={isMaster ? (entries) => setSkillEntries("learningSkills", entries) : undefined}
+            guidance="Perícias selecionadas na origem não aparecem nas sugestões documentadas. Entradas manuais duplicadas são avisadas, não bloqueadas."
+          />
+          {duplicateLearningSkills.length > 0 ? <p role="status" className="text-xs text-amber-200">Há perícias duplicadas entre origem e aprendizado: {duplicateLearningSkills.join(", ")}</p> : null}
+
+          <SkillEntryEditor
+            label="Perícias adicionais"
+            entries={form.mechanics.additionalSkills}
+            options={skillOptions}
+            readOnly={!isMaster}
+            onChange={isMaster ? (entries) => setSkillEntries("additionalSkills", entries) : undefined}
+            guidance="Use para perícias adquiridas por talentos, habilidades ou outros meios. Ofício e Artes podem incluir especialidade no próprio nome, como Ofício (Ferraria)."
+          />
+
+          {form.mechanics.legacySkills || form.mechanics.legacySpecializations ? (
+            <details className="rounded-md border border-[var(--border)] px-3 py-2">
+              <summary className="cursor-pointer text-xs text-[var(--muted)]">Registros anteriores preservados</summary>
+              <p className="mt-2 text-xs text-[var(--muted)]">Nenhum dado foi apagado. Registros antigos não indicam se são de origem ou aprendizado e não foram reclassificados. Registre manualmente especialidades no nome da perícia quando apropriado.</p>
+              {form.mechanics.legacySkills ? <FormField id="legacy-skills" label="Perícias anteriores" value={form.mechanics.legacySkills} multiline readOnly /> : null}
+              {form.mechanics.legacySpecializations ? <FormField id="legacy-specializations" label="Especializações anteriores" value={form.mechanics.legacySpecializations} multiline readOnly /> : null}
+            </details>
+          ) : null}
+        </div>
+      </SectionCard>
+
+      <SectionCard title="Perfil">
+        <CatalogSelectField id="profile" label="Perfil" value={form.mechanics.profile} options={profileOptions} readOnly={!isMaster} onChange={(value) => setMechanicsText("profile", value)} />
+        {selectedProfile ? (
+          <div className="mt-3 rounded-md border border-[var(--border)] p-3 text-sm">
+            <p>Habilidade de perfil: <strong>{selectedProfile.ability}</strong></p>
+            <p className="mt-1">PE inicial de referência: <strong className="tabular-nums">{selectedProfile.initialEssence}</strong>. O valor na ficha não é alterado automaticamente.</p>
+            <p className="mt-1 text-xs text-[var(--muted)]">Descrição do perfil não consta no documento de regras disponível.</p>
+          </div>
+        ) : null}
+        <div className="mt-4">
+          <CatalogSelectField id="profile-ability" label="Habilidade de perfil (registro manual)" value={form.mechanics.profileAbility} options={profileAbilityOptions} readOnly={!isMaster} onChange={(value) => setMechanicsText("profileAbility", value)} helpText="A seleção do perfil não altera esta habilidade automaticamente." />
+        </div>
+      </SectionCard>
+
+      <SectionCard title="Talentos">
+        <div className="space-y-4">
+          <CatalogSelectField id="ethnic-talent-reference" label="Talento étnico" value={form.mechanics.ethnicTalent} options={talentOptions} readOnly={!isMaster} onChange={(value) => setMechanicsText("ethnicTalent", value)} />
+          <CatalogEntryList id="talent" label="Talentos registrados" values={form.mechanics.talentSelections} options={talentOptions} readOnly={!isMaster} onChange={isMaster ? (values) => setMechanicsStrings("talentSelections", values) : undefined} />
+          {form.mechanics.legacyTalents ? (
+            <details className="rounded-md border border-[var(--border)] px-3 py-2">
+              <summary className="cursor-pointer text-xs text-[var(--muted)]">Talentos anteriores preservados</summary>
+              <FormField id="legacy-talents" label="Registros existentes" value={form.mechanics.legacyTalents} multiline readOnly />
+            </details>
+          ) : null}
+          {TALENT_CATALOG.length === 0 ? <p className="text-xs text-[var(--muted)]">O documento disponível não contém o catálogo completo de talentos. Valores existentes permanecem preservados.</p> : null}
+        </div>
+      </SectionCard>
+
+      <SectionCard title="Trilhas e habilidades de treinamento">
+        <div className="space-y-4">
+          <CatalogEntryList id="training-track" label="Trilhas selecionadas" values={form.mechanics.trainingTrackSelections} options={trackOptions} readOnly={!isMaster} onChange={isMaster ? (values) => setMechanicsStrings("trainingTrackSelections", values) : undefined} />
+          <p className="text-xs text-[var(--muted)]">Para nível 1, o guia orienta três habilidades. A escolha é manual; não há concessão automática ou validação de desbloqueio.</p>
+          <TrainingAbilityEditor entries={form.mechanics.trainingAbilities} trackOptions={trackOptions} abilityOptions={trainingAbilityOptions} readOnly={!isMaster} initialSlots={3} onChange={isMaster ? setTrainingAbilities : undefined} />
+          {form.mechanics.legacyTrainingTracks || form.mechanics.legacyAbilities ? (
+            <details className="rounded-md border border-[var(--border)] px-3 py-2">
+              <summary className="cursor-pointer text-xs text-[var(--muted)]">Trilhas/habilidades anteriores preservadas</summary>
+              {form.mechanics.legacyTrainingTracks ? <FormField id="legacy-tracks" label="Trilhas anteriores" value={form.mechanics.legacyTrainingTracks} multiline readOnly /> : null}
+              {form.mechanics.legacyAbilities ? <FormField id="legacy-abilities" label="Habilidades anteriores" value={form.mechanics.legacyAbilities} multiline readOnly /> : null}
+            </details>
+          ) : null}
+          {TRAINING_CATALOG.length === 0 ? <p className="text-xs text-[var(--muted)]">Nomes e descrições de trilhas/habilidades não constam no documento disponível; registros são manuais e valores anteriores permanecem preservados.</p> : null}
+        </div>
+      </SectionCard>
+
+      <SectionCard title="Características secundárias" description="Campos manuais; alterar atributo ou Agilidade não recalcula valores.">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField id="natural-defense" label="Defesa Natural" value={form.mechanics.derived.naturalDefense} readOnly={!isMaster} onChange={isMaster ? (value) => setDerived("naturalDefense", value) : undefined} helpText="Referência contextual da tabela de Agilidade; o valor não é preenchido automaticamente." />
+          <FormField id="displacement" label="Deslocamento" value={form.mechanics.derived.displacement} readOnly={!isMaster} onChange={isMaster ? (value) => setDerived("displacement", value) : undefined} helpText="Referência contextual da tabela de Agilidade; o valor não é preenchido automaticamente." />
+          <FormField id="action-dice" label="Dados de Ação (manual)" value={form.mechanics.derived.actionDice} readOnly={!isMaster} onChange={isMaster ? (value) => setDerived("actionDice", value) : undefined} helpText="A referência inicial é 3 por rodada; este campo não é preenchido automaticamente." />
+        </div>
+        {DEFENSE_AND_MOVEMENT_BY_AGILITY[form.mechanics.attributes.agilidade] ? (
+          <p className="mt-3 text-xs text-[var(--muted)]">
+            Referência para Agilidade {form.mechanics.attributes.agilidade}: Defesa {DEFENSE_AND_MOVEMENT_BY_AGILITY[form.mechanics.attributes.agilidade].defense}, deslocamento {DEFENSE_AND_MOVEMENT_BY_AGILITY[form.mechanics.attributes.agilidade].movement}. Não preenchido automaticamente.
+          </p>
+        ) : null}
       </SectionCard>
 
       <SectionCard title="Informações narrativas">
@@ -323,5 +542,7 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
         ) : null}
       </div>
     </form>
+    {guideOpen ? <CreationGuide onClose={() => setGuideOpen(false)} /> : null}
+    </div>
   );
 }

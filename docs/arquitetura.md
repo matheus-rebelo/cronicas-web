@@ -49,7 +49,7 @@ Estrutura atual em `src/`: rotas App Router para áreas do mestre/jogador e fich
 
 ## 3. Modelo de dados
 
-O schema inicial de fichas está versionado em `supabase/migrations/20261227160000_characters_and_sheet_data.sql`; ainda precisa ser aplicado ao projeto Supabase. `profiles` e a autenticação foram criados na migration anterior.
+O schema inicial de fichas está versionado em `supabase/migrations/20261227160000_characters_and_sheet_data.sql`; a adição do retrato e bucket privado está em `supabase/migrations/20261227170000_character_portraits.sql`. Confirme/aplique ambas no projeto Supabase. `profiles` e autenticação são tratados pela migration anterior.
 
 | Entidade | Conteúdo e razão de existir |
 |---|---|
@@ -75,7 +75,7 @@ erDiagram
   CHARACTERS ||--o{ GM_NOTES : possui_privadas
 ```
 
-`mechanical_data` aceita somente objeto JSON estruturalmente válido; seu conteúdo continua manual. A migration restringe tipo PJ/NPC, estado e vínculo de PJ, sem impor regras de RPG. A exclusão confirmada pelo mestre remove dados relacionados via FK cascade; não existe upload de retrato neste incremento.
+`mechanical_data` aceita somente objeto JSON estruturalmente válido; seu conteúdo continua manual. A migration restringe tipo PJ/NPC, estado e vínculo de PJ, sem impor regras de RPG. Exclusão confirmada remove dados relacionados via FK cascade. O retrato é um objeto Storage privado, com uma chave estável por personagem.
 
 ## 4. Autenticação e autorização
 
@@ -103,7 +103,7 @@ As políticas verificam o vínculo no banco, não confiam em um `character_id` d
 
 ## 5. Armazenamento de imagens
 
-Retratos usam Supabase Storage em bucket privado; a ficha armazena uma referência/identificador de objeto, não URL pública permanente. Acesso ao objeto deve seguir o mesmo vínculo/permissão da ficha. Formatos, tamanho máximo, retenção, nome/path e limpeza após exclusão ainda não estão definidos (DP-06); não criar bucket ou policy nesta etapa.
+Retratos usam o bucket privado `character-portraits`; são aceitos JPEG, PNG e WebP até 5 MB. `character_player_data.portrait_path` só aceita a chave `<character_id>/portrait`, sem guardar URL pública. Storage RLS permite acesso ao mestre e ao jogador vinculado ao PJ. A aplicação substitui no mesmo objeto; ao remover/excluir, remove o objeto antes de limpar/excluir a referência, preservando o arquivo se a remoção Storage falhar. A migration 03.1 cria/configura bucket e políticas; ela ainda precisa ser aplicada.
 
 ## 6. Estratégia de validação
 
@@ -111,7 +111,7 @@ Validar somente integridade, segurança e autorização:
 
 - tipos/estrutura esperados, presença de identificadores e integridade referencial;
 - autenticação, papel, vínculo e autorização de cada operação no banco;
-- formato/tamanho/acesso de uploads conforme política que vier a ser aprovada;
+- formato, limite de 5 MB e autorização de upload (regras do bucket e validação na interface);
 - gravação confirmada antes de apresentar estado como salvo.
 
 Não validar compatibilidade entre etnia, origem, perfil, perícias, talentos ou habilidades. Não conceder conteúdos automaticamente, calcular derivados, aplicar limites mecânicos, progressão, combate ou efeitos de condição. Valores de ficha e recursos são dados manuais; dados JSONB podem receber validação estrutural sem validação mecânica.
@@ -124,9 +124,9 @@ Vercel é o destino previsto. Desenvolvimento, preview e produção devem manter
 
 ## 8. Decisões técnicas realmente necessárias
 
-- **DP-06:** tipos/limite de tamanho de retrato, retenção e política de Storage.
 - **DP-07:** backup e restauração antes de produção.
 - **DP-09:** ambiente/condições para medir RNF-03.
+- Aplicar/revisar migrations 03 e 03.1 no projeto Supabase.
 - Revisar/aplicar a migration de fichas após conferir o schema e policies no projeto Supabase.
 - **DP-22:** definir ambientes e configuração da Vercel/Supabase.
 - DP-17 está atendida pelo salvamento manual em uma RPC transacional; não há autosave. DP-21 (versões/pacotes) está definida no `package.json`.

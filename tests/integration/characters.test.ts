@@ -63,6 +63,9 @@ describe.skipIf(!explicitlyEnabled)("character persistence and RLS (dedicated Su
 
   afterAll(async () => {
     if (!master) return;
+    await master.storage.from("character-portraits").remove([
+      `${pjId}/portrait`, `${npcId}/portrait`, `${unlinkedPjId}/portrait`,
+    ].filter((path) => !path.startsWith("/")));
     for (const id of [pjId, npcId, unlinkedPjId]) {
       if (id) await master.from("characters").delete().eq("id", id);
     }
@@ -92,6 +95,28 @@ describe.skipIf(!explicitlyEnabled)("character persistence and RLS (dedicated Su
     expect(npc.data).toEqual([]);
     expect(unlinked.data).toEqual([]);
     expect(notes.data).toEqual([]);
+  });
+
+  it("authorizes private portrait uploads and signed URLs by linked character", async () => {
+    const playerImage = await player.storage.from("character-portraits").upload(
+      `${pjId}/portrait`,
+      new Blob(["integration image bytes"], { type: "image/png" }),
+      { upsert: true, contentType: "image/png" },
+    );
+    expect(playerImage.error).toBeNull();
+
+    const masterImage = await master.storage.from("character-portraits").upload(
+      `${npcId}/portrait`,
+      new Blob(["private npc image bytes"], { type: "image/webp" }),
+      { upsert: true, contentType: "image/webp" },
+    );
+    expect(masterImage.error).toBeNull();
+
+    const ownSignedUrl = await player.storage.from("character-portraits").createSignedUrl(`${pjId}/portrait`, 60);
+    const npcSignedUrl = await player.storage.from("character-portraits").createSignedUrl(`${npcId}/portrait`, 60);
+    expect(ownSignedUrl.error).toBeNull();
+    expect(ownSignedUrl.data?.signedUrl).toBeTruthy();
+    expect(npcSignedUrl.data).toBeNull();
   });
 
   it("allows authorized player fields to persist but blocks direct structural edits", async () => {

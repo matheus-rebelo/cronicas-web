@@ -59,19 +59,31 @@ function toRpcCharacter(value: CharacterEditorValue) {
     name: value.name,
     age: value.age,
     mechanical_data: {
+      ...value.mechanics.legacyExtra,
       attributes: value.mechanics.attributes,
-      skills: value.mechanics.skills,
-      specializations: value.mechanics.specializations,
+      skills: value.mechanics.legacySkills,
+      specializations: value.mechanics.legacySpecializations,
+      originSkillOptions: value.mechanics.originSkillOptions,
+      originSkills: value.mechanics.originSkills,
+      learningSkills: value.mechanics.learningSkills,
+      additionalSkills: value.mechanics.additionalSkills,
       ethnicity: value.mechanics.ethnicity,
+      ethnicTalent: value.mechanics.ethnicTalent,
+      ethnicChoices: value.mechanics.ethnicChoices,
       origin: value.mechanics.origin,
       profile: value.mechanics.profile,
-      training_tracks: value.mechanics.trainingTracks,
-      talents: value.mechanics.talents,
-      abilities: value.mechanics.abilities,
+      profileAbility: value.mechanics.profileAbility,
+      trainingTracks: value.mechanics.legacyTrainingTracks,
+      trainingTrackSelections: value.mechanics.trainingTrackSelections,
+      trainingAbilities: value.mechanics.trainingAbilities,
+      talentSelections: value.mechanics.talentSelections,
+      talents: value.mechanics.legacyTalents,
+      abilities: value.mechanics.legacyAbilities,
       level: value.mechanics.level,
       derived: {
         natural_defense: value.mechanics.derived.naturalDefense,
         displacement: value.mechanics.derived.displacement,
+        action_dice: value.mechanics.derived.actionDice,
       },
     },
   };
@@ -157,6 +169,28 @@ export async function deleteMasterCharacter(input: { id: unknown; confirmation: 
 
   try {
     const supabase = await createClient();
+    const portrait = await supabase
+      .from("character_player_data")
+      .select("portrait_path")
+      .eq("character_id", id)
+      .maybeSingle();
+    if (portrait.error) return { ok: false, error: "Não foi possível verificar o retrato da ficha; a exclusão foi cancelada." };
+
+    if (portrait.data?.portrait_path) {
+      const { error: storageError } = await supabase.storage
+        .from("character-portraits")
+        .remove([portrait.data.portrait_path]);
+      if (storageError) return { ok: false, error: "Não foi possível remover o retrato; a ficha foi mantida." };
+
+      const { error: clearPathError } = await supabase
+        .from("character_player_data")
+        .update({ portrait_path: null })
+        .eq("character_id", id);
+      if (clearPathError) {
+        return { ok: false, error: "O arquivo foi removido, mas a ficha foi mantida. Tente a exclusão novamente." };
+      }
+    }
+
     const { data, error } = await supabase
       .from("characters")
       .delete()

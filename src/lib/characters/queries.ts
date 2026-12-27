@@ -14,29 +14,69 @@ function record(value: unknown): Record<string, unknown> {
     : {};
 }
 
+function stringArray(value: unknown): string[] {
+  return Array.isArray(value) ? value.map(text) : [];
+}
+
+function skillEntries(value: unknown) {
+  return Array.isArray(value)
+    ? value.filter((entry) => typeof entry === "object" && entry !== null).map((entry) => {
+      const item = entry as Record<string, unknown>;
+      return { name: text(item.name), die: text(item.die) };
+    })
+    : [];
+}
+
+function trainingEntries(value: unknown) {
+  return Array.isArray(value)
+    ? value.filter((entry) => typeof entry === "object" && entry !== null).map((entry) => {
+      const item = entry as Record<string, unknown>;
+      return { track: text(item.track), name: text(item.name) };
+    })
+    : [];
+}
+
 function mapMechanics(value: unknown): CharacterEditorValue["mechanics"] {
   const data = record(value);
   const attributes = record(data.attributes);
   const derived = record(data.derived);
+  const knownKeys = new Set([
+    "attributes", "skills", "specializations", "originSkillOptions", "originSkills", "learningSkills", "additionalSkills",
+    "ethnicity", "ethnicTalent", "ethnicChoices", "origin", "profile", "profileAbility", "trainingTracks",
+    "trainingTrackSelections", "trainingAbilities", "talentSelections", "talents", "abilities", "level", "derived",
+  ]);
+  const legacyExtra = Object.fromEntries(Object.entries(data).filter(([key]) => !knownKeys.has(key)));
   return {
+    legacyExtra,
     attributes: {
       fisico: text(attributes.fisico),
       agilidade: text(attributes.agilidade),
       mente: text(attributes.mente),
       alma: text(attributes.alma),
     },
-    skills: text(data.skills),
-    specializations: text(data.specializations),
+    legacySkills: text(data.skills),
+    legacySpecializations: text(data.specializations),
+    originSkillOptions: stringArray(data.originSkillOptions),
+    originSkills: skillEntries(data.originSkills),
+    learningSkills: skillEntries(data.learningSkills),
+    additionalSkills: skillEntries(data.additionalSkills),
     ethnicity: text(data.ethnicity),
+    ethnicTalent: text(data.ethnicTalent),
+    ethnicChoices: text(data.ethnicChoices),
     origin: text(data.origin),
     profile: text(data.profile),
-    trainingTracks: text(data.trainingTracks),
-    talents: text(data.talents),
-    abilities: text(data.abilities),
+    profileAbility: text(data.profileAbility),
+    legacyTrainingTracks: text(data.trainingTracks),
+    trainingTrackSelections: stringArray(data.trainingTrackSelections),
+    trainingAbilities: trainingEntries(data.trainingAbilities),
+    talentSelections: stringArray(data.talentSelections),
+    legacyTalents: text(data.talents),
+    legacyAbilities: text(data.abilities),
     level: text(data.level),
     derived: {
       naturalDefense: text(derived.naturalDefense),
       displacement: text(derived.displacement),
+      actionDice: text(derived.actionDice),
     },
   };
 }
@@ -134,6 +174,8 @@ export async function getCharacterEditorData(
         personalNotes: playerData?.personal_notes ?? "",
         resources: mapResources(playerData),
       },
+      portraitPath: playerData?.portrait_path ?? null,
+      portraitUrl: null,
       items: (itemResult.data ?? []).map((item) => ({
         itemName: item.item_name,
         details: item.details,
@@ -149,6 +191,13 @@ export async function getCharacterEditorData(
       })),
       gmNotes: role === "mestre" ? (noteResult.data ?? []).map((note) => note.content) : [],
     };
+
+    if (value.portraitPath) {
+      const { data: signed } = await supabase.storage
+        .from("character-portraits")
+        .createSignedUrl(value.portraitPath, 60 * 60);
+      value.portraitUrl = signed?.signedUrl ?? null;
+    }
 
     return { data: value, error: false };
   } catch {

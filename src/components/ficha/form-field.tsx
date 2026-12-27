@@ -1,3 +1,5 @@
+import { InfoHint } from "@/components/ui/info-hint";
+
 type FormFieldProps = {
   id: string;
   label: string;
@@ -6,15 +8,16 @@ type FormFieldProps = {
   multiline?: boolean;
   readOnly?: boolean;
   inputMode?: "text" | "decimal";
+  helpText?: string;
 };
 
 const controlClass =
-  "mt-1.5 w-full rounded-md border border-[var(--border)] bg-black/20 px-3 py-2 text-sm text-[var(--foreground)] outline-none focus:border-[var(--accent)] read-only:text-[var(--muted)]";
+  "mt-1.5 w-full rounded-md border border-[var(--border)] bg-black/20 px-3 py-2 text-sm text-[var(--foreground)] outline-none focus:border-[var(--accent)] read-only:text-[var(--muted)] tabular-nums";
 
-export function FormField({ id, label, value, onChange, multiline = false, readOnly = false, inputMode = "text" }: FormFieldProps) {
+export function FormField({ id, label, value, onChange, multiline = false, readOnly = false, inputMode = "text", helpText }: FormFieldProps) {
   return (
     <label htmlFor={id} className="block text-sm text-[var(--foreground)]">
-      {label}
+      {label}{helpText ? <InfoHint text={helpText} /> : null}
       {multiline ? (
         <textarea
           id={id}
@@ -31,7 +34,7 @@ export function FormField({ id, label, value, onChange, multiline = false, readO
           readOnly={readOnly}
           inputMode={inputMode}
           onChange={onChange ? (event) => onChange(event.target.value) : undefined}
-          className={controlClass}
+          className={`${controlClass} ${inputMode === "decimal" ? "text-base font-semibold" : ""}`}
         />
       )}
     </label>

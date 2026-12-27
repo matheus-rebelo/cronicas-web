@@ -1,25 +1,41 @@
 export type CharacterType = "pj" | "npc";
 export type CharacterStatus = "rascunho" | "ativo" | "arquivado";
+export type DieValue = "d4" | "d6" | "d8" | "d10" | "d12";
+
+export type ManualSkillEntry = { name: string; die: string };
+export type ManualTrainingAbility = { track: string; name: string };
 
 export type ManualMechanics = {
+  legacyExtra: Record<string, unknown>;
   attributes: {
     fisico: string;
     agilidade: string;
     mente: string;
     alma: string;
   };
-  skills: string;
-  specializations: string;
+  legacySkills: string;
+  legacySpecializations: string;
+  originSkillOptions: string[];
+  originSkills: ManualSkillEntry[];
+  learningSkills: ManualSkillEntry[];
+  additionalSkills: ManualSkillEntry[];
   ethnicity: string;
+  ethnicTalent: string;
+  ethnicChoices: string;
   origin: string;
   profile: string;
-  trainingTracks: string;
-  talents: string;
-  abilities: string;
+  profileAbility: string;
+  legacyTrainingTracks: string;
+  trainingTrackSelections: string[];
+  trainingAbilities: ManualTrainingAbility[];
+  talentSelections: string[];
+  legacyTalents: string;
+  legacyAbilities: string;
   level: string;
   derived: {
     naturalDefense: string;
     displacement: string;
+    actionDice: string;
   };
 };
 
@@ -72,6 +88,8 @@ export type CharacterEditorValue = {
   playerId: string;
   mechanics: ManualMechanics;
   playerData: PlayerDataInput;
+  portraitPath: string | null;
+  portraitUrl: string | null;
   items: CharacterItemInput[];
   conditions: CharacterConditionInput[];
   gmNotes: string[];
@@ -95,17 +113,28 @@ export type CharacterProfileOption = {
 export type SaveResult = { ok: true; id: string } | { ok: false; error: string };
 
 export const emptyMechanics: ManualMechanics = {
+  legacyExtra: {},
   attributes: { fisico: "", agilidade: "", mente: "", alma: "" },
-  skills: "",
-  specializations: "",
+  legacySkills: "",
+  legacySpecializations: "",
+  originSkillOptions: [],
+  originSkills: [],
+  learningSkills: [],
+  additionalSkills: [],
   ethnicity: "",
+  ethnicTalent: "",
+  ethnicChoices: "",
   origin: "",
   profile: "",
-  trainingTracks: "",
-  talents: "",
-  abilities: "",
-  level: "",
-  derived: { naturalDefense: "", displacement: "" },
+  profileAbility: "",
+  legacyTrainingTracks: "",
+  trainingTrackSelections: [],
+  trainingAbilities: [],
+  talentSelections: [],
+  legacyTalents: "",
+  legacyAbilities: "",
+  level: "1",
+  derived: { naturalDefense: "", displacement: "", actionDice: "" },
 };
 
 export const emptyPlayerData: PlayerDataInput = {
@@ -142,6 +171,8 @@ export const emptyCharacterEditorValue: CharacterEditorValue = {
   playerId: "",
   mechanics: emptyMechanics,
   playerData: emptyPlayerData,
+  portraitPath: null,
+  portraitUrl: null,
   items: [],
   conditions: [],
   gmNotes: [],

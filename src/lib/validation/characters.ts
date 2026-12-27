@@ -4,6 +4,8 @@ import type {
   CharacterItemInput,
   CharacterStatus,
   CharacterType,
+  ManualSkillEntry,
+  ManualTrainingAbility,
   ManualMechanics,
   PlayerDataInput,
 } from "@/types/characters";
@@ -11,6 +13,7 @@ import type {
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_TEXT_LENGTH = 20_000;
 const MAX_ROWS = 200;
+const MAX_LEGACY_JSON_LENGTH = 100_000;
 
 type ValidationResult<T> =
   | { ok: true; value: T; error: null }
@@ -46,53 +49,144 @@ function readNumericText(value: unknown, field: string): ValidationResult<string
   return valid(normalized);
 }
 
+function readStringArray(value: unknown, field: string): ValidationResult<string[]> {
+  if (!Array.isArray(value)) return invalid(`Lista inválida: ${field}.`);
+  if (value.length > MAX_ROWS) return invalid(`Lista excede o limite: ${field}.`);
+  const values: string[] = [];
+  for (const entry of value) {
+    const text = readText(entry, field);
+    if (!text.ok) return invalid(text.error);
+    values.push(text.value);
+  }
+  return valid(values);
+}
+
+function readSkillEntries(value: unknown, field: string): ValidationResult<ManualSkillEntry[]> {
+  if (!Array.isArray(value)) return invalid(`Lista inválida: ${field}.`);
+  if (value.length > MAX_ROWS) return invalid(`Lista excede o limite: ${field}.`);
+  const entries: ManualSkillEntry[] = [];
+  for (const row of value) {
+    if (!isRecord(row)) return invalid(`Registro inválido: ${field}.`);
+    const name = readText(row.name, `${field}.name`);
+    const die = readText(row.die, `${field}.die`);
+    if (!name.ok) return invalid(name.error);
+    if (!die.ok) return invalid(die.error);
+    if (!name.value.trim() && !die.value.trim()) continue;
+    entries.push({ name: name.value, die: die.value });
+  }
+  return valid(entries);
+}
+
+function readTrainingAbilities(value: unknown): ValidationResult<ManualTrainingAbility[]> {
+  if (!Array.isArray(value)) return invalid("Lista inválida: trainingAbilities.");
+  if (value.length > MAX_ROWS) return invalid("Lista excede o limite: trainingAbilities.");
+  const entries: ManualTrainingAbility[] = [];
+  for (const row of value) {
+    if (!isRecord(row)) return invalid("Registro de habilidade inválido.");
+    const track = readText(row.track, "trainingAbility.track");
+    const name = readText(row.name, "trainingAbility.name");
+    if (!track.ok) return invalid(track.error);
+    if (!name.ok) return invalid(name.error);
+    if (!track.value.trim() && !name.value.trim()) continue;
+    entries.push({ track: track.value, name: name.value });
+  }
+  return valid(entries);
+}
+
+function readLegacyJson(value: unknown): ValidationResult<Record<string, unknown>> {
+  if (value === undefined || value === null) return valid({});
+  if (!isRecord(value)) return invalid("Dados mecânicos anteriores inválidos.");
+  try {
+    const encoded = JSON.stringify(value);
+    if (!encoded || encoded.length > MAX_LEGACY_JSON_LENGTH) return invalid("Dados mecânicos anteriores excedem o limite permitido.");
+    return valid(JSON.parse(encoded) as Record<string, unknown>);
+  } catch {
+    return invalid("Dados mecânicos anteriores não puderam ser preservados.");
+  }
+}
+
 function readMechanics(value: unknown): ValidationResult<ManualMechanics> {
   if (!isRecord(value)) return invalid("Características mecânicas inválidas.");
+  const legacyExtra = readLegacyJson(value.legacyExtra);
   const attributes = isRecord(value.attributes) ? value.attributes : {};
   const derived = isRecord(value.derived) ? value.derived : {};
   const fisico = readText(attributes.fisico, "fisico");
   const agilidade = readText(attributes.agilidade, "agilidade");
   const mente = readText(attributes.mente, "mente");
   const alma = readText(attributes.alma, "alma");
-  const skills = readText(value.skills, "skills");
-  const specializations = readText(value.specializations, "specializations");
+  const legacySkills = readText(value.legacySkills ?? value.skills, "skills");
+  const legacySpecializations = readText(value.legacySpecializations ?? value.specializations, "specializations");
+  const originSkillOptions = readStringArray(value.originSkillOptions ?? [], "originSkillOptions");
+  const originSkills = readSkillEntries(value.originSkills ?? [], "originSkills");
+  const learningSkills = readSkillEntries(value.learningSkills ?? [], "learningSkills");
+  const additionalSkills = readSkillEntries(value.additionalSkills ?? [], "additionalSkills");
   const ethnicity = readText(value.ethnicity, "ethnicity");
+  const ethnicTalent = readText(value.ethnicTalent, "ethnicTalent");
+  const ethnicChoices = readText(value.ethnicChoices, "ethnicChoices");
   const origin = readText(value.origin, "origin");
   const profile = readText(value.profile, "profile");
-  const trainingTracks = readText(value.trainingTracks, "trainingTracks");
-  const talents = readText(value.talents, "talents");
-  const abilities = readText(value.abilities, "abilities");
+  const profileAbility = readText(value.profileAbility, "profileAbility");
+  const legacyTrainingTracks = readText(value.legacyTrainingTracks ?? value.trainingTracks, "trainingTracks");
+  const trainingTrackSelections = readStringArray(value.trainingTrackSelections ?? [], "trainingTrackSelections");
+  const trainingAbilities = readTrainingAbilities(value.trainingAbilities ?? []);
+  const talentSelections = readStringArray(value.talentSelections ?? [], "talentSelections");
+  const legacyTalents = readText(value.legacyTalents ?? value.talents, "talents");
+  const legacyAbilities = readText(value.legacyAbilities ?? value.abilities, "abilities");
   const level = readText(value.level, "level");
   const naturalDefense = readText(derived.naturalDefense, "naturalDefense");
   const displacement = readText(derived.displacement, "displacement");
+  const actionDice = readText(derived.actionDice, "actionDice");
+  if (!legacyExtra.ok) return invalid(legacyExtra.error);
   if (!fisico.ok) return invalid(fisico.error);
   if (!agilidade.ok) return invalid(agilidade.error);
   if (!mente.ok) return invalid(mente.error);
   if (!alma.ok) return invalid(alma.error);
-  if (!skills.ok) return invalid(skills.error);
-  if (!specializations.ok) return invalid(specializations.error);
+  if (!legacySkills.ok) return invalid(legacySkills.error);
+  if (!legacySpecializations.ok) return invalid(legacySpecializations.error);
+  if (!originSkillOptions.ok) return invalid(originSkillOptions.error);
+  if (!originSkills.ok) return invalid(originSkills.error);
+  if (!learningSkills.ok) return invalid(learningSkills.error);
+  if (!additionalSkills.ok) return invalid(additionalSkills.error);
   if (!ethnicity.ok) return invalid(ethnicity.error);
+  if (!ethnicTalent.ok) return invalid(ethnicTalent.error);
+  if (!ethnicChoices.ok) return invalid(ethnicChoices.error);
   if (!origin.ok) return invalid(origin.error);
   if (!profile.ok) return invalid(profile.error);
-  if (!trainingTracks.ok) return invalid(trainingTracks.error);
-  if (!talents.ok) return invalid(talents.error);
-  if (!abilities.ok) return invalid(abilities.error);
+  if (!profileAbility.ok) return invalid(profileAbility.error);
+  if (!legacyTrainingTracks.ok) return invalid(legacyTrainingTracks.error);
+  if (!trainingTrackSelections.ok) return invalid(trainingTrackSelections.error);
+  if (!trainingAbilities.ok) return invalid(trainingAbilities.error);
+  if (!talentSelections.ok) return invalid(talentSelections.error);
+  if (!legacyTalents.ok) return invalid(legacyTalents.error);
+  if (!legacyAbilities.ok) return invalid(legacyAbilities.error);
   if (!level.ok) return invalid(level.error);
   if (!naturalDefense.ok) return invalid(naturalDefense.error);
   if (!displacement.ok) return invalid(displacement.error);
+  if (!actionDice.ok) return invalid(actionDice.error);
 
   return valid({
+    legacyExtra: legacyExtra.value,
     attributes: { fisico: fisico.value, agilidade: agilidade.value, mente: mente.value, alma: alma.value },
-    skills: skills.value,
-    specializations: specializations.value,
+    legacySkills: legacySkills.value,
+    legacySpecializations: legacySpecializations.value,
+    originSkillOptions: originSkillOptions.value,
+    originSkills: originSkills.value,
+    learningSkills: learningSkills.value,
+    additionalSkills: additionalSkills.value,
     ethnicity: ethnicity.value,
+    ethnicTalent: ethnicTalent.value,
+    ethnicChoices: ethnicChoices.value,
     origin: origin.value,
     profile: profile.value,
-    trainingTracks: trainingTracks.value,
-    talents: talents.value,
-    abilities: abilities.value,
+    profileAbility: profileAbility.value,
+    legacyTrainingTracks: legacyTrainingTracks.value,
+    trainingTrackSelections: trainingTrackSelections.value,
+    trainingAbilities: trainingAbilities.value,
+    talentSelections: talentSelections.value,
+    legacyTalents: legacyTalents.value,
+    legacyAbilities: legacyAbilities.value,
     level: level.value,
-    derived: { naturalDefense: naturalDefense.value, displacement: displacement.value },
+    derived: { naturalDefense: naturalDefense.value, displacement: displacement.value, actionDice: actionDice.value },
   });
 }
 
@@ -239,6 +333,8 @@ export function parseMasterCharacterInput(input: unknown): ValidationResult<Char
     name: name.value,
     age: age.value,
     playerId: playerId.value,
+    portraitPath: null,
+    portraitUrl: null,
     mechanics: mechanics.value,
     playerData: playerData.value,
     items: items.value,

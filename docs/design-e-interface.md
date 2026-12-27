@@ -59,4 +59,4 @@ Atender ao RNF-02 (a partir de 360 px sem perda de funções essenciais), RNF-11
 
 - **DP-08:** aprovar paleta, tipografia, identidade e tratamento visual final.
 - Confirmar navegação, estados de carregamento/vazio/erro e layout de ficha após aprovação dos fluxos e da matriz de permissões.
-- O limite e formatos de upload pertencem à decisão técnica DP-06 em [Arquitetura](arquitetura.md), não a um valor presumido de design.
+- Formatos e limite de 5 MB de retratos são definidos em [Arquitetura](arquitetura.md); este documento não define regras de acesso ao Storage.

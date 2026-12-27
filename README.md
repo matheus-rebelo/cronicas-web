@@ -172,7 +172,7 @@ O `.env.local` deve conter `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PU
 
 ### Configuração do Supabase
 
-1. Aplique as migrations em ordem. Se a de perfis ainda não estiver aplicada, execute `supabase/migrations/20261227150000_create_profiles.sql`; depois execute `supabase/migrations/20261227160000_characters_and_sheet_data.sql`. Podem ser aplicadas pelo SQL Editor ou pelo fluxo de migrations já adotado. A segunda cria as tabelas de ficha, RLS e a função transacional de salvamento.
+1. Aplique as migrations em ordem. Se a de perfis ainda não estiver aplicada, execute `supabase/migrations/20261227150000_create_profiles.sql`; depois execute `supabase/migrations/20261227160000_characters_and_sheet_data.sql` e `supabase/migrations/20261227170000_character_portraits.sql`. Podem ser aplicadas pelo SQL Editor ou pelo fluxo de migrations já adotado. A segunda cria as tabelas de ficha, RLS e salvamento transacional; a terceira cria o bucket privado de retratos e políticas Storage.
 2. Em Authentication, habilite e-mail/senha e desabilite cadastro público. Adicione `http://localhost:3000/auth/callback` e a URL de produção correspondente à lista de Redirect URLs permitidos.
 3. Depois de aplicar a migration, convide a conta inicial pela administração do Supabase Auth. O trigger cria seu perfil como jogador.
 4. Para promover a primeira conta, substitua o texto de exemplo pelo e-mail exato no SQL Editor e execute como administrador. Confirme que retorna exatamente uma linha antes de prosseguir:
@@ -191,6 +191,8 @@ O `.env.local` deve conter `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PU
 
     Perfis não têm permissão de escrita para usuários autenticados; a mudança de papel não pode ser feita pelo próprio jogador.
 
+Os catálogos TypeScript ficam em `src/data/rpg-catalogs.ts`. Entradas não listadas no documento autoral permanecem vazias, com preenchimento manual disponível; não completar os catálogos por inferência.
+
 Sem a migration de fichas aplicada ou um perfil válido, as operações falham de forma fechada. O teste unitário roda com `npm.cmd test`. Testes de integração do Supabase ficam ignorados por padrão; para executá-los, use um projeto **isolado de teste**, contas de mestre/jogador próprias e defina `CRONICAS_ALLOW_SUPABASE_INTEGRATION_TESTS=YES_USE_DEDICATED_TEST_PROJECT`, `SUPABASE_TEST_URL`, `SUPABASE_TEST_PUBLISHABLE_KEY`, `SUPABASE_TEST_MASTER_EMAIL`, `SUPABASE_TEST_MASTER_PASSWORD`, `SUPABASE_TEST_PLAYER_EMAIL` e `SUPABASE_TEST_PLAYER_PASSWORD`. Nunca use o projeto de produção nesses testes.
 
-`npm.cmd run dev` inicia a aplicação. Login, recuperação e logout usam Supabase Auth; rotas de mestre/jogador verificam sessão e papel no servidor, e RLS protege o banco. Fichas e listas relacionadas são salvas em uma única chamada transacional. Salvamento automático e upload de retratos não fazem parte deste incremento.
+`npm.cmd run dev` inicia a aplicação. Login, recuperação e logout usam Supabase Auth; rotas de mestre/jogador verificam sessão e papel no servidor, e RLS protege o banco. Fichas e listas relacionadas são salvas em uma única chamada transacional, sem salvamento automático. Retratos usam o bucket privado configurado pela terceira migration.

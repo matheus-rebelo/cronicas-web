@@ -12,7 +12,7 @@ describe("character input validation", () => {
         ethnicity: "Valor livre A",
         origin: "Valor livre B",
         profile: "Valor livre C",
-        skills: "Perícia escrita manualmente",
+        additionalSkills: [{ name: "Perícia escrita manualmente", die: "d6" }],
       },
     });
 
@@ -43,6 +43,21 @@ describe("character input validation", () => {
     if (result.ok) {
       expect(result.value).not.toHaveProperty("mechanics");
       expect(result.value).not.toHaveProperty("gmNotes");
+    }
+  });
+
+  it("preserves zero values as entered and distinct from empty fields", () => {
+    const result = parsePlayerCharacterInput({
+      playerData: { ...emptyCharacterEditorValue.playerData, resources: { ...emptyCharacterEditorValue.playerData.resources, pv: "0", pvMax: "0" } },
+      items: [{ itemName: "", details: "", quantity: "0", isEquipped: false, durabilityCurrent: "0", durabilityMax: "0" }],
+      conditions: [],
+    });
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.playerData.resources.pv).toBe("0");
+      expect(result.value.items[0]?.quantity).toBe("0");
+      expect(result.value.items[0]?.durabilityCurrent).toBe("0");
     }
   });
 });

@@ -123,7 +123,7 @@ describe.skipIf(!explicitlyEnabled)("character persistence and RLS (dedicated Su
     const saved = await player.rpc("save_character_bundle", {
       p_character_id: pjId,
       p_character: null,
-      p_player_data: { appearance: "edited by linked player", resource_values: { pv: "manually edited" } },
+      p_player_data: { appearance: "edited by linked player", pv: "manually edited" },
       p_items: [],
       p_conditions: [],
       p_gm_notes: null,

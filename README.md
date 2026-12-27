@@ -172,7 +172,7 @@ O `.env.local` deve conter `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PU
 
 ### Configuração do Supabase
 
-1. Aplique as migrations em ordem. Se a de perfis ainda não estiver aplicada, execute `supabase/migrations/20261227150000_create_profiles.sql`; depois execute `supabase/migrations/20261227160000_characters_and_sheet_data.sql` e `supabase/migrations/20261227170000_character_portraits.sql`. Podem ser aplicadas pelo SQL Editor ou pelo fluxo de migrations já adotado. A segunda cria as tabelas de ficha, RLS e salvamento transacional; a terceira cria o bucket privado de retratos e políticas Storage.
+1. Aplique as migrations em ordem. Se a de perfis ainda não estiver aplicada, execute `supabase/migrations/20261227150000_create_profiles.sql`; depois execute `supabase/migrations/20261227160000_characters_and_sheet_data.sql`, `supabase/migrations/20261227170000_character_portraits.sql` e `supabase/migrations/20261227180000_fix_character_portraits_rls.sql`. Podem ser aplicadas pelo SQL Editor ou pelo fluxo de migrations já adotado. As últimas migrations criam o bucket privado e corrigem a referência da coluna usada pela política RLS.
 2. Em Authentication, habilite e-mail/senha e desabilite cadastro público. Adicione `http://localhost:3000/auth/callback` e a URL de produção correspondente à lista de Redirect URLs permitidos.
 3. Depois de aplicar a migration, convide a conta inicial pela administração do Supabase Auth. O trigger cria seu perfil como jogador.
 4. Para promover a primeira conta, substitua o texto de exemplo pelo e-mail exato no SQL Editor e execute como administrador. Confirme que retorna exatamente uma linha antes de prosseguir:

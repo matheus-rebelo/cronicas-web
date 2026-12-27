@@ -16,4 +16,5 @@ Alterações relevantes do projeto serão registradas aqui. Formato e política 
 - Incremento 03: migrations de fichas e RLS, salvamento transacional, gerenciamento de personagens/NPCs, editor manual de ficha e testes unitários e de integração com opt-in.
 - Incremento 03.1: seletores SVG de dados, referências tipadas extraídas do guia, painel de criação, divisão de perícias/habilidades com preservação de registros anteriores, métricas tipográficas e retratos em Storage privado.
 - Diagnóstico de retratos: pré-verificação de sessão/vínculo, confirmação da assinatura real do arquivo, feedback seguro e logs técnicos apenas em desenvolvimento.
+- Corrigida em migration incremental a qualificação da coluna `storage.objects.name` nas duas expressões da policy de retratos; adicionada regressão estática da migration.
 - Registrado em `docs/regras-do-rpg.md` o guia de criação de personagem fornecido pelo responsável, sem alterar a abordagem manual do aplicativo.

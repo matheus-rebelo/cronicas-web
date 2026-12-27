@@ -49,7 +49,7 @@ Estrutura atual em `src/`: rotas App Router para áreas do mestre/jogador e fich
 
 ## 3. Modelo de dados
 
-O schema inicial de fichas está versionado em `supabase/migrations/20261227160000_characters_and_sheet_data.sql`; a adição do retrato e bucket privado está em `supabase/migrations/20261227170000_character_portraits.sql`. Confirme/aplique ambas no projeto Supabase. `profiles` e autenticação são tratados pela migration anterior.
+O schema inicial de fichas está versionado em `supabase/migrations/20261227160000_characters_and_sheet_data.sql`; retratos e correção da política RLS estão nas migrations `20261227170000_character_portraits.sql` e `20261227180000_fix_character_portraits_rls.sql`. Confirme/aplique-as em ordem no projeto Supabase. `profiles` e autenticação são tratados pela migration anterior.
 
 | Entidade | Conteúdo e razão de existir |
 |---|---|

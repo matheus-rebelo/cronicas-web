@@ -25,8 +25,6 @@ Detalhes de fluxo e critérios verificáveis: **pendentes de definição**.
 - **Jogadores:** pessoas com conta e fichas vinculadas a ela.
 - **Mestres:** pessoas que gerenciam fichas dos jogadores e fichas privadas de NPCs/adversários.
 
-Personas, faixa etária, forma de cadastro e critérios de designação de papel: **pendentes**.
-
 ## Escopo e limitações
 
 ### Incluído

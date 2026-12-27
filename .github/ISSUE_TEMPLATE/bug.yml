@@ -1,0 +1,36 @@
+name: Relatar problema
+description: Registrar comportamento incorreto ou inesperado
+title: "fix: "
+labels: ["tipo: bug"]
+body:
+  - type: textarea
+    id: resumo
+    attributes:
+      label: Resumo
+    validations:
+      required: true
+  - type: textarea
+    id: reproduzir
+    attributes:
+      label: Como reproduzir
+      placeholder: Passos mínimos, sem incluir dados pessoais ou segredos.
+    validations:
+      required: true
+  - type: textarea
+    id: esperado
+    attributes:
+      label: Comportamento esperado
+    validations:
+      required: true
+  - type: textarea
+    id: atual
+    attributes:
+      label: Comportamento observado e contexto
+      description: Informe ambiente/versão quando disponível. Não publique dados privados.
+  - type: checkboxes
+    id: privacidade
+    attributes:
+      label: Verificação de privacidade
+      options:
+        - label: Removi credenciais, tokens e dados pessoais/confidenciais do relato.
+          required: true

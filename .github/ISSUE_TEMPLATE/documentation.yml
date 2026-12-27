@@ -1,0 +1,29 @@
+name: Documentação
+description: Propor correção ou melhoria documental
+title: "docs: "
+labels: ["tipo: documentação"]
+body:
+  - type: input
+    id: arquivo
+    attributes:
+      label: Documento ou seção
+      placeholder: docs/arquivo.md
+    validations:
+      required: true
+  - type: textarea
+    id: problema
+    attributes:
+      label: Lacuna, erro ou necessidade
+    validations:
+      required: true
+  - type: textarea
+    id: proposta
+    attributes:
+      label: Alteração proposta
+      description: Diferencie fatos confirmados de decisões ainda pendentes.
+    validations:
+      required: true
+  - type: textarea
+    id: fontes
+    attributes:
+      label: Fontes ou responsável pela validação

@@ -1,0 +1,36 @@
+name: Nova funcionalidade
+description: Propor uma funcionalidade dentro do escopo do projeto
+title: "feat: "
+labels: ["tipo: funcionalidade"]
+body:
+  - type: textarea
+    id: problema
+    attributes:
+      label: Problema ou necessidade
+      description: Que necessidade do jogador ou mestre será atendida?
+    validations:
+      required: true
+  - type: textarea
+    id: proposta
+    attributes:
+      label: Resultado esperado
+      description: Descreva o comportamento esperado sem presumir regras do RPG.
+    validations:
+      required: true
+  - type: textarea
+    id: aceite
+    attributes:
+      label: Critérios de aceite
+      placeholder: "- [ ] ..."
+    validations:
+      required: true
+  - type: textarea
+    id: privacidade
+    attributes:
+      label: Acesso e privacidade
+      description: Quais dados são envolvidos e quem deve poder acessá-los?
+  - type: textarea
+    id: pendencias
+    attributes:
+      label: Dependências e decisões pendentes
+      description: Inclua referências aos documentos/Issues relevantes.

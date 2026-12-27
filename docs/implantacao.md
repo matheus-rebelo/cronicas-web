@@ -16,4 +16,4 @@ Vercel; pipeline com GitHub Actions. Ambientes, domínios, regiões, planos e es
 
 ## Procedimentos pendentes
 
-Build e verificações; provisionamento Supabase/PostgreSQL; migrações e reversão; backups e restauração; monitoramento; promoção entre ambientes; rollback; responsáveis e checklist de release.
+Build e verificações; provisionamento Supabase/PostgreSQL; migrações e reversão; backups e restauração; monitoramento; promoção entre ambientes; rollback; responsáveis e checklist de release. Decisões operacionais que afetam a implantação estão centralizadas em [`planejamento.md`](planejamento.md#decisoes-pendentes); não há ambiente implantado nesta etapa.

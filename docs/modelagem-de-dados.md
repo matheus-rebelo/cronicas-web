@@ -12,11 +12,10 @@ Existem contas de jogadores, mestres e fichas de personagens; o mestre também m
 
 Conta/usuário, ficha, tipo de personagem e vínculo de acesso são apenas conceitos iniciais, não um modelo aprovado. Campos, identificadores, cardinalidades e nomenclatura: **pendentes**.
 
-## Requisitos e decisões pendentes
+## Dependências
 
-- Propriedade, vínculo jogador-ficha e escopo do mestre.
-- Isolamento e políticas de autorização no banco.
-- Campos derivados versus persistidos, validação e versionamento.
-- Exclusão, retenção, auditoria, backup e migrações.
+- Propriedade, vínculo, cardinalidades, modelos de ficha e ciclo de vida dependem das decisões de autorização/estado em [`planejamento.md`](planejamento.md#decisoes-pendentes).
+- Campos derivados versus persistidos, validação e versionamento devem ser decididos sem armazenar cálculos autorais duplicados.
+- Exclusão, retenção, auditoria, backup e migrações aguardam decisões operacionais pertinentes; não bloqueiam o domínio básico por valores mecânicos ausentes.
 
-Não configurar PostgreSQL/Supabase nem criar migrações nesta etapa documental.
+Modelo físico e migrations não fazem parte desta documentação inicial.

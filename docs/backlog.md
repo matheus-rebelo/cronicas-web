@@ -1,45 +1,24 @@
-# Backlog
+# Backlog candidato
 
-## Objetivo
+## Uso
 
-Manter trabalho candidato rastreável; priorização e aceite devem ocorrer nas GitHub Issues/Projects.
+Este documento fornece candidatos iniciais para GitHub Issues, não substitui Issues/Projects após sua criação. Requisitos e prioridades aprovados têm fonte no [`README.md`](../README.md); decisões pendentes têm registro único em [`planejamento.md`](planejamento.md#decisoes-pendentes). Itens não são autorização de implementação.
 
-## Épicos candidatos
+## Entregas candidatas e dependências
 
-- **E-01:** identidade e acesso privado — detalhes pendentes.
-- **E-02:** consulta de fichas pelo jogador — detalhes pendentes.
-- **E-03:** gerenciamento de fichas de jogadores pelo mestre — detalhes pendentes.
-- **E-04:** fichas privadas de NPCs e adversários — detalhes pendentes.
-- **E-05:** qualidade, segurança e operação — detalhes pendentes.
+| Incremento | Atividades candidatas | Dependências principais |
+|---|---|---|
+| 1. Documentação e planejamento | Aprovar requisitos consolidados, matriz de permissões, casos de uso e decisões pendentes. | Responsável pelo projeto; decisões do planejamento. |
+| 2. Infraestrutura | Inicializar aplicação e ambientes; documentar configuração reprodutível. | Aprovação da stack e ambiente; não requer catálogo de habilidades. |
+| 3. Autenticação e persistência | Fluxos de sessão/invite conforme decisão; modelo de contas, vínculos e políticas de acesso. | DP-01/02/10/11/12/13/17. |
+| 4. Gerenciamento de fichas | CRUD autorizado, rascunho/conclusão, modelos e campos; implementar apenas cálculos documentados. | DP-03/14/15/19; duplicação também depende de DP-20; regras específicas somente para validações/calculadoras dependentes. |
+| 5. Interfaces do mestre e jogador | Bibliotecas, consulta, edição autorizada e feedback de salvamento. | Matriz aprovada e casos de uso revisados; DP-06/08/17 onde aplicável. |
+| 6. Testes e publicação | Cobertura de requisitos críticos, segurança, recuperação e publicação. | Plano de testes; DP-07/09; critérios de aceite aprovados. |
 
-Não são tarefas autorizadas nem requisitos completos. Dependências, prioridades, critérios de aceite, estimativas e vínculo com issues: **pendentes**.
+## Critérios para Issues
 
-## Atividades desta etapa
+Cada Issue deve citar IDs RF/RNF/RN e UC pertinentes, resultado observável, prioridade, dependências e critérios de aceite. Manter a terminologia dos IDs consolidados; consultar as tabelas de correspondência no README e em casos de uso para Issues históricas.
 
-| ID candidato | Atividade | Dependências | Estado |
-|---|---|---|---|
-| B-01 | Revisar e aprovar requisitos RF/RNF/RN consolidados no README, sem renumerar IDs. | Aprovação do responsável | Em revisão |
-| B-02 | Aprovar convites privados, ausência de cadastro público, papel de mestre e revogação de acesso. | B-01 | Pendente |
-| B-03 | Aprovar matriz de permissões e escopo por vínculo. | B-01, B-02 | Pendente |
-| B-04 | Aprovar distinção PJ/NPC e modelos completa/simplificada. | Regras do RPG e B-01 | Pendente |
-| B-05 | Aprovar estados rascunho/ativo/arquivado e transições, exclusão e restauração. | B-01, B-03 | Pendente |
-| B-06 | Aprovar persistência manual, autosave, indicação de estado e falhas. | B-03, B-05 | Pendente |
-| B-07 | Aprovar regra proposta para mudança dos máximos de PV/PE/PM. | Responsável pelo projeto; verificar consistência com regras do RPG | Pendente |
-| B-08 | Revisar os 30 casos de uso e resolver lacunas da matriz de rastreabilidade. | B-01 a B-07 e regras/catalogos pertinentes | Em revisão |
-| B-09 | Definir arquitetura detalhada. | B-02 a B-06, B-08 | Próxima etapa, bloqueada por decisões |
-| B-10 | Aprovar modelagem conceitual/lógica de dados. | B-02 a B-06, B-09 | Próxima etapa, bloqueada por decisões |
-| B-11 | Completar e validar mecânicas/catálogos exigidos por ficha completa. | Responsável pelo Sistema das Crônicas | Pendente; não inferir |
+## Fora do escopo / futuro
 
-Os IDs B-01... são identificadores candidatos do backlog, não IDs RF/RNF/RN. Devem virar Issues após priorização. RF-P01...RF-P08 no README são propostas e aguardam aprovação; não são requisitos formalmente incorporados.
-
-## Decisões pendentes relacionadas
-
-Consultar DP-01 a DP-18 em [`README.md`](../README.md). Em particular, DP-11 a DP-18 bloqueiam detalhamento de autorização, vínculos, tipos/modelos, estados, persistência e atualização de recursos. A aprovação não deve alterar os identificadores existentes RF-01...RF-80, RNF-01...RNF-24 e RN-01...RN-44.
-
-## Pendências mecânicas preservadas
-
-Fórmulas de características secundárias; valores e regras detalhadas de PV/PE/PM e Moral; perícias e graus; conteúdos de etnias, origens, perfis, talentos, habilidades, condições e equipamentos; custos/requisitos e regras de NPCs seguem pendentes conforme [`regras-do-rpg.md`](regras-do-rpg.md). Não iniciar arquitetura de catálogo nem testes de regras presumindo valores ausentes.
-
-## Fora do escopo conhecido
-
-Tabuleiros virtuais, mapas interativos, combate automatizado e compêndios públicos de regras.
+VTT, mapas interativos, combate automatizado, rolagens/iniciativa, comunicação, compêndio público, marketplace, geração de imagens, sync contínuo com Obsidian, progressão automatizada e múltiplas campanhas não entram no MVP. RF-77 a RF-80 permanecem explicitamente futuros/desejáveis. Mecânicas e catálogos pendentes em [`regras-do-rpg.md`](regras-do-rpg.md) não devem ser inventados nem tratados como backlog de software até estarem definidos.

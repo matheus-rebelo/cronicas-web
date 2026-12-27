@@ -17,3 +17,5 @@ Fluxos e páginas, navegação, componentes, identidade visual, paleta, tipograf
 ## Validação
 
 Personas, protótipos, critérios de acessibilidade e processo de aprovação: **pendentes de definição**.
+
+Requisitos de acessibilidade/responsividade e permissões vêm do [`README.md`](../README.md); decisões visuais pendentes ficam no [`planejamento.md`](planejamento.md#decisoes-pendentes). Este documento não redefine permissões nem regras do RPG.

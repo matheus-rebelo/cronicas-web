@@ -1,541 +1,326 @@
 # Casos de uso
 
-## Objetivo e convenções
+## Convenções
 
-Este documento descreve interações de usuários com a aplicação, sem definir implementação. IDs RF, RNF e RN referem-se exclusivamente aos catálogos do [`README.md`](../README.md). Permissões e decisões descritas como propostas continuam **pendentes de aprovação**. Quando a conclusão depender de regra, catálogo ou fórmula não documentada em [`regras-do-rpg.md`](regras-do-rpg.md), o caso permanece bloqueado para essa parte; não se presume resultado.
+O [`README.md`](../README.md) é a fonte dos requisitos RF/RNF, regras de negócio RN e matriz de permissões. IDs aqui referem-se apenas aos IDs consolidados nele. Mecânicas têm fonte em [`regras-do-rpg.md`](regras-do-rpg.md). Decisões propostas são registradas uma única vez em [Planejamento](planejamento.md#decisoes-pendentes) e não autorizam implementação.
+
+### Comportamentos transversais
+
+- Exceto nos fluxos de autenticação, recuperação e convite, o ator deve estar autenticado.
+- Antes de ler ou alterar, o sistema verifica papel, permissão e vínculo da ficha; falha nega a operação sem revelar dados privados.
+- O sistema valida dados com base nos RF/RN e regras autorais aplicáveis. Regra ausente não é inferida.
+- Em qualquer gravação, a interface só indica **salvo** após confirmação do serviço. Falha é informada e não se apresenta o estado novo como persistido.
+- Cancelamento antes da confirmação não deve alterar os dados confirmados previamente.
 
 ## Atores
 
-- **Mestre (principal):** administra usuários, cria e gerencia personagens e fichas, vínculos e informações privadas. O modelo de um único mestre e o convite privado são propostas pendentes.
-- **Jogador (principal):** consulta e atualiza apenas os campos autorizados dos personagens vinculados à própria conta; essa matriz ainda depende de aprovação.
-- **Serviço de e-mail (secundário):** entrega convite ou mensagem de recuperação quando integrado ao fluxo. Participação e provedor dependem de aprovação/configuração.
-- **Serviço de autenticação/persistência (secundário):** valida credenciais e confirma operações; é ator externo conceitual, sem pressupor tecnologia ou protocolo.
+- **Mestre:** administra contas/acesso, fichas e conteúdos privados, conforme decisões aprovadas.
+- **Jogador:** consulta e altera apenas dados autorizados de fichas vinculadas à própria conta.
+- **Serviço de autenticação/e-mail/persistência:** ator secundário conceitual nos casos em que confirma autenticação, envio ou gravação. Tecnologia e integração são decisões técnicas separadas.
 
-## Diagramas de visão geral
+## Diagramas
 
-Os flowcharts abaixo são visões de funcionalidades e não diagramas UML formais de casos de uso.
-
-### Funcionalidades do mestre
+### Ciclo de vida de ficha
 
 ```mermaid
 flowchart TD
-  M[Mestre autenticado] --> U[Gerenciar acesso de jogadores]
-  M --> L[Consultar, pesquisar e filtrar bibliotecas]
-  M --> C[Criar, editar, validar e salvar fichas]
-  M --> V[Vincular e desvincular personagens]
-  M --> N[Gerenciar NPCs completos ou simplificados]
-  M --> A[Duplicar, arquivar, restaurar ou excluir]
-  M --> P[Gerenciar anotações privadas]
-  M --> R[Atualizar recursos, inventário e condições]
+  A[Mestre inicia ficha] --> B[Seleciona tipo e modelo permitidos]
+  B --> C[Preenche campos aplicáveis]
+  C --> D{Salvar rascunho?}
+  D -->|Sim| E[Solicita gravação e aguarda confirmação]
+  D -->|Não| F[Valida requisitos e regras documentadas]
+  E --> F
+  F -->|Válida| G[Confirma conclusão e estado ativo]
+  F -->|Inválida ou regra pendente| H[Apresenta pendências; não conclui]
 ```
 
-### Funcionalidades do jogador
-
-```mermaid
-flowchart TD
-  J[Jogador autenticado] --> B[Consultar personagens vinculados]
-  B --> F[Visualizar ficha autorizada]
-  F --> I[Editar informações narrativas autorizadas]
-  F --> T[Gerenciar retrato]
-  F --> R[Atualizar PV, PE e PM]
-  F --> E[Gerenciar inventário, moedas e durabilidade]
-  F --> C[Gerenciar condições e anotações pessoais]
-  J -. sem acesso .-> X[NPCs e anotações privadas do mestre]
-```
-
-### Criação e conclusão de personagem
-
-```mermaid
-flowchart TD
-  A[Mestre inicia criação] --> B[Seleciona tipo e modelo]
-  B --> C[Preenche ficha completa conforme regras documentadas]
-  B --> D[Preenche ficha simplificada de NPC, se proposta aprovada]
-  C --> E{Salvar rascunho?}
-  D --> E
-  E -->|Sim| F[Persistir incompleta e indicar confirmação]
-  E -->|Não| G[Validar campos e regras disponíveis]
-  F --> G
-  G -->|Válida| H[Concluir e marcar ativa]
-  G -->|Inválida/pendência| I[Informar erros ou regra não definida; manter sem conclusão]
-```
-
-### Vinculação de personagem a jogador
-
-```mermaid
-flowchart TD
-  A[Mestre seleciona personagem elegível] --> B[Seleciona conta de jogador]
-  B --> C{PJ já vinculado a outra conta?}
-  C -->|Sim| D[Não substituir vínculo sem ação explícita de desvincular]
-  C -->|Não| E[Confirmar vínculo]
-  E --> F[Persistir vínculo]
-  F --> G[Disponibilizar ao jogador autorizado]
-```
-
-### Atualização de recursos
+### Atualização de recurso com persistência
 
 ```mermaid
 sequenceDiagram
-  actor U as Mestre/Jogador autorizado
-  participant A as Aplicação
+  actor U as Usuário autorizado
+  participant S as Sistema
   participant P as Serviço de persistência
-  U->>A: Informa valor atual de PV, PE ou PM
-  A->>A: Verifica acesso, autorização e limites
-  alt valor inválido ou sem autorização
-    A-->>U: Rejeita e informa erro
-  else valor válido
-    A->>P: Solicita persistência
-    alt serviço confirma
-      P-->>A: Confirma gravação
-      A->>A: Atualiza estado de Moral se aplicável
-      A-->>U: Apresenta valor salvo
-    else falha
-      P-->>A: Falha
-      A-->>U: Informa que não foi salvo
+  U->>S: Informa novo valor atual
+  S->>S: Verifica acesso e limites documentados
+  alt inválido ou não autorizado
+    S-->>U: Rejeita e informa motivo seguro
+  else válido
+    S->>P: Solicita gravação
+    alt confirmado
+      P-->>S: Confirma
+      S-->>U: Atualiza apresentação como salva
+    else falhou
+      P-->>S: Falha
+      S-->>U: Informa que a alteração não foi salva
     end
   end
 ```
 
-## Especificações
+## Casos de uso
 
-### UC-01 — Autenticar-se
+### UC-01 — Gerenciar sessão
 
-- **Objetivo:** iniciar sessão de usuário autorizado.
-- **Ator principal:** Mestre ou Jogador. **Secundário:** serviço de autenticação.
-- **RF:** RF-01, RF-03, RF-06. **RNF:** RNF-04, RNF-05, RNF-07, RNF-22. **RN:** RN-01, RN-02, RN-09.
-- **Precondições:** conta existente e habilitada; método de acesso definido.
-- **Gatilho:** usuário solicita acesso e envia credenciais.
-- **Fluxo principal:** 1. Sistema apresenta autenticação. 2. Usuário informa credenciais. 3. Sistema valida credenciais e estado da conta. 4. Sistema identifica papel e permissões. 5. Sistema inicia sessão e apresenta área autorizada.
-- **Alternativos:** A1. Usuário cancela antes de enviar; sessão não é iniciada. A2. Usuário com convite ainda não aceito segue UC-04 para estabelecer senha, se essa proposta for aprovada.
-- **Exceções:** E1. Credenciais inválidas/conta indisponível: negar acesso sem revelar informação sensível. E2. Serviço indisponível: informar falha sem afirmar autenticação.
-- **Pós-condição de sucesso:** sessão autenticada conforme papel. **Falha:** sessão não iniciada.
-- **Aceitação:** somente conta válida e habilitada entra; papel não pode ser autoelevado; erros não revelam segredos.
+- **Objetivo/ator:** autenticar-se ou encerrar sessão; Mestre ou Jogador. Serviço de autenticação secundário.
+- **Relacionados:** RF-01, RF-03, RF-06; RNF-04, RNF-05; RN-01, RN-02, RN-09.
+- **Precondições/gatilho:** para entrar, conta habilitada e credenciais disponíveis; para sair, sessão ativa. Ator solicita entrar ou encerrar.
+- **Fluxo principal:** 1. No login, ator informa credenciais e sistema valida conta/papel. 2. Sistema abre área autorizada. 3. No encerramento, ator solicita saída, serviço confirma e sistema encerra acesso.
+- **Alternativas/exceções:** credenciais inválidas ou conta revogada são rejeitadas sem revelar conteúdo; cancelamento mantém estado anterior; falha do serviço não é mostrada como sucesso.
+- **Pós-condições:** sucesso: sessão iniciada ou encerrada conforme ação; falha: nenhuma transição é anunciada sem confirmação.
+- **Aceitação:** somente conta autorizada entra; papel não pode ser elevado pelo usuário; logout remove acesso à área autenticada.
 
-### UC-02 — Encerrar sessão
+### UC-03 — Recuperar acesso
 
-- **Objetivo:** encerrar a sessão atual.
-- **Ator principal:** Mestre ou Jogador. **Secundário:** serviço de autenticação.
-- **RF:** RF-02. **RNF:** RNF-04, RNF-07. **RN:** RN-01.
-- **Precondições:** sessão ativa.
-- **Gatilho:** usuário seleciona encerramento.
-- **Fluxo principal:** 1. Usuário solicita sair. 2. Sistema solicita encerramento ao serviço. 3. Serviço confirma. 4. Sistema remove acesso à área autenticada e apresenta estado encerrado.
-- **Alternativos:** A1. Usuário cancela antes da confirmação; sessão permanece ativa.
-- **Exceções:** E1. Serviço falha: sistema não declara sessão encerrada e informa a falha.
-- **Pós-condição de sucesso:** sessão encerrada. **Falha:** estado informado não contradiz confirmação do serviço.
-- **Aceitação:** conteúdo privado deixa de ser acessível pela sessão encerrada; falha é comunicada.
+- **Objetivo/ator:** solicitar recuperação de senha; Mestre ou Jogador. Serviços de autenticação/e-mail secundários.
+- **Relacionados:** RF-01; RNF-04, RNF-07, RNF-22; RN-01, RN-09.
+- **Precondições/gatilho:** usuário informa endereço de conta e inicia recuperação.
+- **Fluxo principal:** 1. Sistema recebe solicitação. 2. Serviço envia instrução segura ao endereço elegível. 3. Usuário segue a instrução e define nova senha pelo serviço. 4. Sistema apresenta resultado confirmado.
+- **Alternativas/exceções:** resposta não permite enumerar contas; serviço indisponível é informado sem declarar senha alterada.
+- **Pós-condições:** senha só é considerada alterada mediante confirmação do serviço; em falha, credencial permanece não confirmada.
+- **Aceitação:** processo não revela existência de conta nem expõe token/segredo.
 
-### UC-03 — Recuperar senha
+### UC-04 — Convidar e gerenciar acesso de jogador
 
-- **Objetivo:** permitir que usuário elegível recupere acesso.
-- **Ator principal:** Mestre ou Jogador. **Secundários:** serviço de autenticação e serviço de e-mail.
-- **RF:** RF-04, RF-01. **RNF:** RNF-04, RNF-07, RNF-22. **RN:** RN-01, RN-09.
-- **Precondições:** usuário informa endereço associado a conta; mecanismo de recuperação disponível.
-- **Gatilho:** usuário solicita recuperação.
-- **Fluxo principal:** 1. Usuário informa e-mail. 2. Sistema solicita recuperação ao serviço. 3. Serviço envia instrução segura quando elegível. 4. Usuário segue instrução e define senha conforme validação do serviço. 5. Sistema informa resultado sem expor credenciais.
-- **Alternativos:** A1. Usuário desiste; nenhum pedido é confirmado. A2. Solicitação para endereço não elegível recebe resposta que não permite enumerar contas.
-- **Exceções:** E1. E-mail/serviço indisponível: informar falha de solicitação.
-- **Pós-condição de sucesso:** serviço confirma processo de recuperação; **falha:** senha não é declarada alterada.
-- **Aceitação:** fluxo não revela existência de contas nem expõe tokens; serviço confirma as etapas.
+- **Objetivo/ator:** administrar acesso de jogador; Mestre. Serviço de e-mail/autenticação secundário.
+- **Relacionados:** RF-03, RF-05, RF-06; RNF-04, RNF-05, RNF-07, RNF-22; RN-01, RN-02, RN-04, RN-09.
+- **Precondições/gatilho:** Mestre autenticado; convite/revogação conforme propostas aprovadas; Mestre seleciona conta ou solicita convite.
+- **Fluxo principal:** 1. Sistema apresenta usuários administráveis. 2. Mestre informa e-mail para convite ou seleciona jogador. 3. Sistema valida autorização. 4. Para convite, serviço envia convite e jogador define senha; para acesso, Mestre altera estado. 5. Sistema confirma somente após retorno do serviço.
+- **Alternativas/exceções:** Mestre cancela; convite duplicado/inválido ou falha de serviço é comunicado. Revogação não apaga ficha. Jogador não pode administrar permissões.
+- **Pós-condições:** estado de acesso/convite atualizado após confirmação; falha não altera o estado confirmado.
+- **Aceitação:** sem cadastro público e com um mestre inicial somente se aprovados; revogação preserva ficha; convite exige ação de mestre.
 
-### UC-04 — Convidar jogador
+### UC-06 — Criar, salvar e concluir ficha
 
-- **Objetivo:** propor acesso de jogador por convite privado.
-- **Ator principal:** Mestre. **Secundários:** serviço de autenticação e serviço de e-mail.
-- **RF:** RF-05, RF-06, RF-03, RF-01. **RNF:** RNF-04 a RNF-08, RNF-22. **RN:** RN-01, RN-02, RN-09.
-- **Precondições:** mestre autenticado e autorizado; convite privado aprovado; endereço informado.
-- **Gatilho:** mestre escolhe convidar e informa e-mail.
-- **Fluxo principal:** 1. Mestre inicia convite. 2. Sistema valida autorização e dados. 3. Sistema solicita criação/envio ao serviço. 4. Serviço confirma envio. 5. Sistema informa convite enviado.
-- **Alternativos:** A1. Mestre cancela antes do envio. A2. Destinatário aceita convite e define senha conforme fluxo do serviço; detalhes de validade/reenvio permanecem pendentes.
-- **Exceções:** E1. E-mail inválido, convite duplicado ou serviço falha: não declarar enviado e informar resultado apropriado.
-- **Pós-condição de sucesso:** convite solicitado e confirmado pelo serviço. **Falha:** sem convite declarado como enviado.
-- **Aceitação:** jogador não pode convidar a si mesmo nem criar papel administrativo; entrega só é afirmada após confirmação.
+- **Objetivo/ator:** criar ficha e salvá-la incompleta ou concluída; Mestre. Serviço de persistência secundário.
+- **Relacionados:** RF-07, RF-12, RF-13, RF-25, RF-26, RF-28, RF-30, RF-33, RF-35, RF-37, RF-38, RF-40, RF-51, RF-52, RF-60, RF-62, RF-67; RNF-08, RNF-09, RNF-10, RNF-17; RN-06, RN-11, RN-18, RN-19, RN-20, RN-21, RN-22, RN-29, RN-30, RN-36.
+- **Precondições/gatilho:** Mestre autorizado inicia ficha; tipo/modelo disponível conforme decisões aprovadas.
+- **Fluxo principal:** 1. Mestre seleciona tipo e modelo. 2. Preenche campos aplicáveis. 3. Pode solicitar salvamento manual de rascunho; sistema permite incompletude e aguarda confirmação. 4. Para concluir, sistema valida campos/regras documentados e calcula derivados disponíveis. 5. Mestre confirma conclusão. 6. Sistema persiste e então identifica ficha como ativa.
+- **Alternativas/exceções:** NPC simplificado disponível apenas se aprovado e sem alterar regras do RPG; Mestre pode continuar rascunho. Dados inválidos são destacados. Regra/fórmula ausente bloqueia apenas validação/conclusão que dependa dela, sem inferência. Falha não mostra ficha como salva/ativa.
+- **Pós-condições:** sucesso: rascunho confirmado ou ficha completa ativa; falha: estado anterior preservado e erro comunicado.
+- **Aceitação:** rascunhos incompletos permitidos; ficha completa só conclui quando satisfaz regras aplicáveis; nenhuma fórmula inventada; salvamento confirmado.
 
-### UC-05 — Gerenciar acesso de jogador
+### UC-09 — Editar ficha
 
-- **Objetivo:** consultar/administrar estado de acesso de jogador e revogá-lo sem excluir suas fichas.
-- **Ator principal:** Mestre. **Secundário:** serviço de autenticação.
-- **RF:** RF-05, RF-06. **RNF:** RNF-04 a RNF-08, RNF-22. **RN:** RN-01, RN-02, RN-03, RN-04, RN-09.
-- **Precondições:** mestre autenticado; jogador identificável.
-- **Gatilho:** mestre abre gerenciamento e seleciona conta/ação.
-- **Fluxo principal:** 1. Sistema lista contas administráveis. 2. Mestre seleciona jogador. 3. Sistema apresenta estado de acesso. 4. Mestre solicita alteração/revogação. 5. Sistema valida autorização e confirma a ação. 6. Serviço persiste e confirma. 7. Sistema mostra novo estado.
-- **Alternativos:** A1. Mestre cancela; estado não muda. A2. Mestre reabilita conta, se permitido pela política aprovada.
-- **Exceções:** E1. Conta não encontrada ou sem autorização. E2. Falha do serviço; acesso não é apresentado como alterado.
-- **Pós-condição de sucesso:** acesso atualizado; revogação não exclui fichas. **Falha:** estado anterior mantido/indicado.
-- **Aceitação:** jogador não administra permissões; revogar bloqueia acesso conforme política sem apagar ficha; ação confirmada pelo serviço.
+- **Objetivo/ator:** alterar ficha conforme matriz; Mestre (e Jogador nos campos permitidos, descrito em UC-23 a UC-29).
+- **Relacionados:** RF-09, RF-18, RF-24, RF-25, RF-26, RF-28, RF-30, RF-33, RF-35, RF-37, RF-38, RF-40, RF-41, RF-47, RF-50, RF-51, RF-52, RF-56, RF-60, RF-62, RF-64, RF-69, RF-70; RNF-05, RNF-08, RNF-09; RN-03, RN-04, RN-07, RN-08, RN-11, RN-21, RN-22, RN-41.
+- **Precondições/gatilho:** ficha acessível e editável pelo ator; ator solicita edição.
+- **Fluxo principal:** 1. Sistema apresenta campos editáveis autorizados. 2. Ator altera dados. 3. Sistema valida permissão e regra aplicável. 4. Recalcula derivados documentados de ficha completa. 5. Persiste e confirma resultado.
+- **Alternativas/exceções:** cancelamento mantém última versão confirmada; campo não autorizado/regra pendente é rejeitado; falha de persistência é comunicada.
+- **Pós-condições:** sucesso: alterações autorizadas persistidas; falha: não são apresentadas como salvas.
+- **Aceitação:** derivados de ficha completa não editáveis diretamente; jogador somente altera campos permitidos na matriz aprovada.
 
-### UC-06 — Criar personagem
+### UC-10 — Vincular ou desvincular personagem
 
-- **Objetivo:** iniciar uma ficha de PJ ou NPC com modelo permitido.
-- **Ator principal:** Mestre.
-- **RF:** RF-07, RF-13, RF-17 a RF-40, RF-51 a RF-64, RF-68. **RNF:** RNF-08, RNF-10 a RNF-12, RNF-17. **RN:** RN-06, RN-11 a RN-20, RN-21, RN-22, RN-29, RN-32 a RN-37.
-- **Precondições:** mestre autenticado/autorizado; conteúdo mecânico necessário definido para campos da ficha completa.
-- **Gatilho:** mestre solicita nova ficha.
-- **Fluxo principal:** 1. Sistema apresenta tipos/modelos disponíveis. 2. Mestre escolhe tipo (PJ/NPC) e modelo válido. 3. Sistema apresenta campos aplicáveis. 4. Mestre preenche dados e seleções. 5. Sistema valida regras conhecidas e informa pendências. 6. Mestre escolhe salvar rascunho (UC-07) ou prosseguir à conclusão (UC-08).
-- **Alternativos:** A1. NPC escolhe ficha simplificada, se proposta aprovada; campos livres/manuais ficam limitados ao modelo aprovado. A2. Mestre cancela sem persistir.
-- **Exceções:** E1. Combinação tipo/modelo não permitida. E2. Regra ou catálogo necessário não definido: não inferir nem concluir por esse critério.
-- **Pós-condição de sucesso:** ficha iniciada e, se solicitado, persistida. **Falha:** sem ficha declarada salva.
-- **Aceitação:** PJ usa completa; NPC simplificada somente se aprovada; criação completa respeita regras documentadas; sem mecânicas inventadas.
+- **Objetivo/ator:** associar ou remover associação entre PJ e conta; Mestre.
+- **Relacionados:** RF-05, RF-06, RF-11; RNF-05, RNF-06, RNF-08; RN-03, RN-04, RN-06, RN-09.
+- **Precondições/gatilho:** Mestre autenticado; ficha/conta elegíveis; seleciona vincular ou desvincular.
+- **Fluxo principal:** 1. Sistema apresenta vínculo atual. 2. Mestre escolhe conta ou desvinculação. 3. Sistema verifica permissão e conflito. 4. Mestre confirma. 5. Serviço persiste e sistema confirma.
+- **Alternativas/exceções:** cancelamento preserva vínculo; conflito de vínculo único impede operação até ação explícita de desvincular; falha não altera o status apresentado.
+- **Pós-condições:** sucesso: vínculo atualizado, ficha preservada; falha: vínculo anterior permanece.
+- **Aceitação:** só Mestre opera; jogador só ganha acesso após confirmação e vínculo válido; unicidade depende de aprovação.
 
-### UC-07 — Salvar ficha em rascunho
+### UC-12 — Consultar, pesquisar e filtrar biblioteca do mestre
 
-- **Objetivo:** preservar manualmente ficha incompleta durante criação.
-- **Ator principal:** Mestre. **Secundário:** serviço de persistência.
-- **RF:** RF-12, RF-07. **RNF:** RNF-08, RNF-09, RNF-22. **RN:** RN-18, RN-20, RN-41.
-- **Precondições:** mestre autorizado e ficha em elaboração.
-- **Gatilho:** mestre aciona salvar rascunho.
-- **Fluxo principal:** 1. Sistema coleta conteúdo editado. 2. Valida integridade mínima sem exigir ficha concluída. 3. Envia persistência. 4. Aguarda confirmação. 5. Marca rascunho salvo e informa estado.
-- **Alternativos:** A1. Mestre continua editando após confirmação. A2. Mestre cancela salvamento; conteúdo não é anunciado como persistido.
-- **Exceções:** E1. Dados inválidos para armazenamento: indicar campos. E2. Serviço falha: preservar edição local quando possível, mas indicar não salva.
-- **Pós-condição de sucesso:** rascunho persistido incompleto. **Falha:** não confirmado como salvo.
-- **Aceitação:** incompletude permitida; feedback só após confirmação; falha visível.
+- **Objetivo/ator:** localizar fichas administradas; Mestre.
+- **Relacionados:** RF-08, RF-16, RF-65; RNF-04, RNF-05, RNF-13; RN-01, RN-04, RN-40, RN-41.
+- **Precondições/gatilho:** Mestre autenticado abre biblioteca ou informa termo/filtros.
+- **Fluxo principal:** 1. Sistema valida papel. 2. Apresenta fichas no escopo autorizado. 3. Mestre pesquisa/filtra. 4. Sistema apresenta resultados e permite abrir UC-22.
+- **Alternativas/exceções:** lista vazia é indicada; filtros inválidos são explicados; erro de consulta não gera lista parcial enganosa.
+- **Pós-condições:** resultados autorizados apresentados; falha não revela dados externos.
+- **Aceitação:** pesquisa não contorna autorização; arquivados são identificáveis segundo política aprovada.
 
-### UC-08 — Concluir criação de personagem
+### UC-13 — Criar e manter NPC
 
-- **Objetivo:** validar e tornar ativa uma ficha completa.
-- **Ator principal:** Mestre. **Secundário:** serviço de persistência.
-- **RF:** RF-13, RF-07, RF-38, RF-39, RF-63. **RNF:** RNF-08, RNF-09, RNF-12, RNF-17, RNF-22. **RN:** RN-11 a RN-22, RN-30 a RN-36.
-- **Precondições:** ficha em rascunho/em elaboração; campos e regras obrigatórias definidos; mestre autorizado.
-- **Gatilho:** mestre solicita conclusão.
-- **Fluxo principal:** 1. Sistema valida campos obrigatórios e regras documentadas do modelo. 2. Sistema calcula características derivadas cujas fórmulas estão definidas. 3. Sistema apresenta inconsistências/resultado para revisão. 4. Mestre confirma. 5. Sistema persiste conclusão. 6. Após confirmação, marca ficha ativa e informa sucesso.
-- **Alternativos:** A1. Mestre retorna à edição. A2. Ficha simplificada de NPC não exige campos completos de PJ se proposta aprovada; validações seguem perfil aprovado.
-- **Exceções:** E1. Validação falha: não concluir. E2. Fórmula/conteúdo necessário pendente: não inventar resultado. E3. Persistência falha: não indicar ativa.
-- **Pós-condição de sucesso:** ficha válida persistida e ativa. **Falha:** permanece não concluída/estado anterior.
-- **Aceitação:** todas as validações aplicáveis passam; fórmulas somente documentadas; confirmação de estado depende do serviço.
+- **Objetivo/ator:** criar, consultar e editar NPC privado; Mestre. Exclusão segue UC-18.
+- **Relacionados:** RF-07, RF-09, RF-13, RF-51, RF-52, RF-67; RNF-05, RNF-06, RNF-08, RNF-09; RN-05, RN-11, RN-19, RN-20, RN-29, RN-37, RN-41.
+- **Precondições/gatilho:** Mestre autenticado inicia operação em NPC.
+- **Fluxo principal:** 1. Sistema apresenta biblioteca privada. 2. Mestre cria ou seleciona NPC. 3. Seleciona modelo permitido e preenche/edita campos. 4. Sistema valida regras aplicáveis. 5. Persiste e confirma.
+- **Alternativas/exceções:** ficha simplificada somente para NPC se aprovada; seleção livre/manual não implica alteração de regra autoral. Sem regra necessária, sistema não infere. Jogador não acessa; falha não confirma alteração.
+- **Pós-condições:** NPC confirmado como persistido e privado; em falha estado anterior mantido.
+- **Aceitação:** apenas Mestre gerencia; NPC é privado; diferenças de modelo seguem decisão aprovada.
 
-### UC-09 — Editar personagem
+### UC-15 — Duplicar ficha
 
-- **Objetivo:** alterar campos de ficha conforme papel, estado e permissões.
-- **Ator principal:** Mestre. **Secundário:** serviço de persistência.
-- **RF:** RF-09, RF-13, RF-18 a RF-40, RF-51 a RF-64, RF-70, RF-74. **RNF:** RNF-05, RNF-08, RNF-09, RNF-12, RNF-22. **RN:** RN-03, RN-04, RN-07, RN-08, RN-11 a RN-22, RN-41 a RN-44.
-- **Precondições:** mestre autenticado e autorizado; ficha acessível; estado permite edição.
-- **Gatilho:** mestre seleciona editar.
-- **Fluxo principal:** 1. Sistema apresenta campos editáveis. 2. Mestre altera campos. 3. Sistema valida autorização e regras aplicáveis. 4. Sistema recalcula derivados documentados. 5. Sistema solicita persistência. 6. Após confirmação, apresenta alterações salvas.
-- **Alternativos:** A1. Mestre cancela alterações; valores persistidos não mudam. A2. Mudança de máximo de recurso aplica regra proposta de preservação, somente após aprovação.
-- **Exceções:** E1. Campo inválido/regra pendente: rejeitar alteração afetada. E2. Sem autorização ou falha de persistência: informar e não declarar salvo.
-- **Pós-condição de sucesso:** mudanças autorizadas persistidas. **Falha:** valores não são apresentados como persistidos.
-- **Aceitação:** controle de autorização por campo; derivados não editados diretamente em ficha completa; erro de serviço explícito.
+- **Objetivo/ator:** criar cópia independente; Mestre.
+- **Relacionados:** RF-14; RNF-05, RNF-08, RNF-09; RN-06, RN-38, RN-41.
+- **Precondições/gatilho:** Mestre acessa ficha e solicita duplicação.
+- **Fluxo principal:** 1. Sistema identifica origem. 2. Mestre confirma. 3. Sistema cria ficha independente e persiste. 4. Confirma a nova ficha.
+- **Alternativas/exceções:** cancelamento não cria cópia; falha de gravação não é sucesso; campos copiados seguem política ainda a definir.
+- **Pós-condições:** cópia independente criada; origem intacta.
+- **Aceitação:** alterações na cópia não modificam origem; sem duplicação para jogador.
 
-### UC-10 — Vincular personagem a jogador
+### UC-16 — Arquivar ou restaurar ficha
 
-- **Objetivo:** associar PJ a uma conta de jogador.
-- **Ator principal:** Mestre. **Secundário:** serviço de persistência.
-- **RF:** RF-11, RF-05, RF-06. **RNF:** RNF-05, RNF-06, RNF-08, RNF-22. **RN:** RN-03, RN-04, RN-06, RN-09.
-- **Precondições:** mestre autorizado; PJ elegível; conta de jogador disponível.
-- **Gatilho:** mestre escolhe vincular.
-- **Fluxo principal:** 1. Sistema apresenta PJ e contas elegíveis. 2. Mestre seleciona conta. 3. Sistema verifica autorização e vínculo atual. 4. Mestre confirma. 5. Sistema persiste e aguarda confirmação. 6. Sistema apresenta vínculo confirmado.
-- **Alternativos:** A1. Mestre cancela sem mudança. A2. PJ já vinculado à mesma conta; sistema informa estado sem duplicar vínculo.
-- **Exceções:** E1. PJ vinculado a outra conta; não substituir sem desvinculação explícita, conforme proposta. E2. Serviço falha; vínculo não confirmado.
-- **Pós-condição de sucesso:** PJ vinculado a uma conta. **Falha:** vínculo anterior preservado.
-- **Aceitação:** somente mestre opera; jogador passa a ver apenas após confirmação e autorização; vínculo único depende de aprovação.
+- **Objetivo/ator:** alterar estado administrativo preservando dados; Mestre.
+- **Relacionados:** RF-15; RNF-05, RNF-09; RN-04, RN-40, RN-41.
+- **Precondições/gatilho:** Mestre seleciona ficha ativa para arquivar ou arquivada para restaurar.
+- **Fluxo principal:** 1. Sistema apresenta estado. 2. Mestre escolhe transição e confirma. 3. Serviço persiste. 4. Sistema atualiza lista após confirmação.
+- **Alternativas/exceções:** cancelamento mantém estado; morte/estado narrativo não dispara transição; estado incompatível ou falha é informado.
+- **Pós-condições:** sucesso: estado administrativo alterado; falha: ficha permanece no estado confirmado anterior.
+- **Aceitação:** arquivar não exclui; restaurar não altera conteúdo; estado não representa condição física ou narrativa.
 
-### UC-11 — Desvincular personagem
+### UC-18 — Excluir ficha
 
-- **Objetivo:** remover o vínculo de PJ e conta sem excluir ficha.
-- **Ator principal:** Mestre. **Secundário:** serviço de persistência.
-- **RF:** RF-11, RF-05, RF-06. **RNF:** RNF-05, RNF-06, RNF-09, RNF-22. **RN:** RN-03, RN-04, RN-06, RN-09.
-- **Precondições:** mestre autorizado; vínculo existente.
-- **Gatilho:** mestre solicita desvinculação.
-- **Fluxo principal:** 1. Sistema apresenta vínculo atual. 2. Mestre solicita desvincular. 3. Sistema pede confirmação. 4. Mestre confirma. 5. Sistema persiste remoção do vínculo. 6. Após confirmação, remove acesso do jogador à ficha e informa sucesso.
-- **Alternativos:** A1. Mestre cancela; vínculo permanece.
-- **Exceções:** E1. Vínculo mudou/não existe; informar estado atualizado. E2. Persistência falha; não declarar desvinculado.
-- **Pós-condição de sucesso:** ficha preservada, vínculo removido. **Falha:** estado anterior mantido/indicado.
-- **Aceitação:** não exclui ficha; jogador perde acesso somente após confirmação; mestre é o único operador.
+- **Objetivo/ator:** excluir personagem por ação explícita; Mestre.
+- **Relacionados:** RF-10; RNF-05, RNF-08, RNF-09; RN-06, RN-39, RN-41.
+- **Precondições/gatilho:** Mestre autorizado seleciona exclusão.
+- **Fluxo principal:** 1. Sistema identifica ficha. 2. Solicita confirmação. 3. Mestre confirma. 4. Serviço executa e confirma. 5. Sistema informa exclusão.
+- **Alternativas/exceções:** cancelamento preserva ficha; política de retenção/efeito em mídia ou vínculo não definida bloqueia o caso; falha não anuncia exclusão.
+- **Pós-condições:** sucesso conforme política aprovada; falha mantém estado anterior.
+- **Aceitação:** confirmação obrigatória e operador Mestre; não confundir arquivamento com exclusão.
 
-### UC-12 — Consultar biblioteca de personagens
+### UC-19 — Gerenciar anotações privadas do mestre
 
-- **Objetivo:** consultar fichas de personagens administradas pelo mestre.
-- **Ator principal:** Mestre.
-- **RF:** RF-66, RF-08, RF-15. **RNF:** RNF-04 a RNF-06, RNF-13, RNF-22. **RN:** RN-01, RN-04, RN-40, RN-41.
-- **Precondições:** mestre autenticado.
-- **Gatilho:** mestre abre biblioteca.
-- **Fluxo principal:** 1. Sistema valida papel. 2. Sistema recupera fichas autorizadas. 3. Sistema apresenta listagem e estado administrativo. 4. Mestre seleciona ficha para UC-22.
-- **Alternativos:** A1. Nenhuma ficha encontrada; apresentar estado vazio sem expor dados alheios.
-- **Exceções:** E1. Sem autorização ou recuperação falha; negar/relatar falha sem expor conteúdo.
-- **Pós-condição de sucesso:** biblioteca autorizada apresentada. **Falha:** conteúdo privado não exibido.
-- **Aceitação:** mestre vê seu escopo autorizado; arquivados distinguíveis; jogador não usa este caso.
-
-### UC-13 — Criar NPC
-
-- **Objetivo:** criar NPC privado com ficha completa ou simplificada.
-- **Ator principal:** Mestre.
-- **RF:** RF-68, RF-67, RF-07, RF-13, RF-18 a RF-64. **RNF:** RNF-05, RNF-06, RNF-08, RNF-10, RNF-12, RNF-17. **RN:** RN-05, RN-11, RN-18 a RN-22, RN-29, RN-37, RN-41 a RN-44.
-- **Precondições:** mestre autenticado; modelo desejado e proposta de ficha simplificada aprovados para uso.
-- **Gatilho:** mestre inicia novo NPC.
-- **Fluxo principal:** 1. Sistema identifica tipo NPC. 2. Mestre seleciona modelo. 3. Sistema apresenta campos aplicáveis. 4. Mestre preenche conteúdos. 5. Sistema valida apenas regras/campos aplicáveis e sinaliza pendências. 6. Mestre salva rascunho (UC-07) ou conclui (UC-08). 7. Sistema mantém NPC privado.
-- **Alternativos:** A1. Ficha completa segue regras documentadas aplicáveis. A2. Ficha simplificada admite seleção livre e valores secundários manuais somente conforme proposta aprovada.
-- **Exceções:** E1. Jogador tenta criar/acessar; negar. E2. Regra necessária não definida; não completar por inferência. E3. Falha de persistência; não declarar criado.
-- **Pós-condição de sucesso:** NPC persistido no modelo escolhido e privado. **Falha:** sem confirmação de criação.
-- **Aceitação:** somente mestre; modelo simplificado apenas NPC; não altera sistema de regras; privado por padrão.
-
-### UC-14 — Consultar biblioteca de NPCs
-
-- **Objetivo:** localizar e abrir NPCs privados.
-- **Ator principal:** Mestre.
-- **RF:** RF-67, RF-68, RF-08. **RNF:** RNF-04 a RNF-06, RNF-22. **RN:** RN-05, RN-41.
-- **Precondições:** mestre autenticado.
-- **Gatilho:** mestre abre biblioteca de NPCs.
-- **Fluxo principal:** 1. Sistema valida papel. 2. Recupera NPCs autorizados. 3. Apresenta lista e estado. 4. Mestre escolhe NPC. 5. Sistema apresenta ficha conforme modelo.
-- **Alternativos:** A1. Lista vazia; indicar ausência de NPCs.
-- **Exceções:** E1. Jogador solicita; negar sem revelar existência. E2. Falha na consulta; informar sem mostrar conteúdo parcial como completo.
-- **Pós-condição de sucesso:** NPC autorizado consultado. **Falha:** dado privado não revelado.
-- **Aceitação:** jogador não acessa NPCs privados; modelo da ficha é identificado.
-
-### UC-15 — Duplicar personagem
-
-- **Objetivo:** criar cópia independente de ficha existente.
-- **Ator principal:** Mestre. **Secundário:** serviço de persistência.
-- **RF:** RF-14. **RNF:** RNF-05, RNF-08, RNF-09, RNF-22. **RN:** RN-06, RN-38, RN-41.
-- **Precondições:** mestre autenticado; ficha acessível e duplicável.
-- **Gatilho:** mestre escolhe duplicar.
-- **Fluxo principal:** 1. Sistema apresenta origem. 2. Mestre confirma duplicação e informa campos iniciais requeridos. 3. Sistema cria nova ficha sem identidade de vínculo inadvertida. 4. Sistema persiste. 5. Após confirmação, informa nova ficha como rascunho/estado proposto aplicável.
-- **Alternativos:** A1. Mestre cancela; nenhuma cópia é criada.
-- **Exceções:** E1. Origem inacessível. E2. Persistência falha; não afirmar cópia criada.
-- **Pós-condição de sucesso:** cópia independente, sem compartilhamento de alterações com origem. **Falha:** origem intacta e sem cópia confirmada.
-- **Aceitação:** apenas mestre; edição da cópia não altera original; regra de campos copiados a definir.
-
-### UC-16 — Arquivar personagem
-
-- **Objetivo:** retirar ficha de uso ativo sem apagá-la.
-- **Ator principal:** Mestre. **Secundário:** serviço de persistência.
-- **RF:** RF-15. **RNF:** RNF-05, RNF-09, RNF-22. **RN:** RN-04, RN-40, RN-41.
-- **Precondições:** mestre autorizado; personagem não arquivado.
-- **Gatilho:** mestre solicita arquivamento.
-- **Fluxo principal:** 1. Sistema apresenta personagem e estado. 2. Mestre solicita arquivar. 3. Sistema pede confirmação. 4. Mestre confirma. 5. Sistema persiste estado arquivado. 6. Sistema confirma e separa da lista ativa.
-- **Alternativos:** A1. Mestre cancela; estado permanece.
-- **Exceções:** E1. Estado mudou/sem permissão. E2. Falha de persistência; não indicar arquivado.
-- **Pós-condição de sucesso:** ficha preservada e arquivada. **Falha:** estado não apresentado como alterado.
-- **Aceitação:** sem exclusão; estados administrativos não alteram condição ficcional ou Mortalidade; confirmação persistida.
-
-### UC-17 — Restaurar personagem arquivado
-
-- **Objetivo:** retornar personagem arquivado à disponibilidade ativa.
-- **Ator principal:** Mestre. **Secundário:** serviço de persistência.
-- **RF:** RF-15, RF-08. **RNF:** RNF-05, RNF-08, RNF-09, RNF-22. **RN:** RN-04, RN-40, RN-41.
-- **Precondições:** mestre autenticado; ficha arquivada acessível.
-- **Gatilho:** mestre seleciona restaurar.
-- **Fluxo principal:** 1. Sistema apresenta ficha arquivada. 2. Mestre solicita restauração. 3. Sistema valida estado e autorização. 4. Mestre confirma. 5. Sistema persiste estado ativo. 6. Sistema informa confirmação.
-- **Alternativos:** A1. Mestre cancela; estado arquivado permanece.
-- **Exceções:** E1. Ficha não arquivada/inacessível. E2. Persistência falha; não mostrar ativa.
-- **Pós-condição de sucesso:** ficha ativa e preservada. **Falha:** permanece arquivada.
-- **Aceitação:** somente mestre; restauração não altera dados da ficha; confirmação depende de persistência.
-
-### UC-18 — Excluir personagem
-
-- **Objetivo:** solicitar exclusão de ficha mediante confirmação.
-- **Ator principal:** Mestre. **Secundário:** serviço de persistência.
-- **RF:** RF-10, RF-68. **RNF:** RNF-05, RNF-08, RNF-09, RNF-22. **RN:** RN-06, RN-39, RN-41.
-- **Precondições:** mestre autorizado; ficha identificada.
-- **Gatilho:** mestre seleciona excluir.
-- **Fluxo principal:** 1. Sistema identifica ficha e consequências aplicáveis. 2. Solicita confirmação explícita. 3. Mestre confirma. 4. Sistema solicita exclusão conforme política aprovada. 5. Serviço confirma. 6. Sistema informa exclusão concluída.
-- **Alternativos:** A1. Mestre cancela; ficha permanece.
-- **Exceções:** E1. Sem permissão/ficha indisponível. E2. Serviço falha; não declarar exclusão. E3. Política de retenção/efeito sobre vínculo não definida; bloquear conclusão até decisão.
-- **Pós-condição de sucesso:** exclusão confirmada conforme política. **Falha:** estado anterior comunicado, sem falso sucesso.
-- **Aceitação:** confirmação necessária; só mestre; retenção e exclusão de mídia/vínculos dependem de decisão.
-
-### UC-19 — Gerenciar anotações privadas
-
-- **Objetivo:** criar, consultar, editar ou remover notas acessíveis somente ao mestre.
-- **Ator principal:** Mestre. **Secundário:** serviço de persistência.
-- **RF:** RF-69. **RNF:** RNF-05 a RNF-09, RNF-22. **RN:** RN-04, RN-10, RN-41.
-- **Precondições:** mestre autenticado; ficha acessível.
-- **Gatilho:** mestre abre área de anotações privadas ou solicita alteração.
-- **Fluxo principal:** 1. Sistema valida papel. 2. Apresenta notas da ficha. 3. Mestre cria/edita/remove nota. 4. Sistema valida e persiste. 5. Após confirmação, apresenta estado salvo.
-- **Alternativos:** A1. Mestre cancela edição. A2. Não há notas; sistema apresenta vazio.
-- **Exceções:** E1. Jogador tenta acesso; negar inclusive em respostas de dados. E2. Persistência falha; nota não indicada como salva.
-- **Pós-condição de sucesso:** nota privada persistida. **Falha:** conteúdo não é exposto nem declarado salvo.
-- **Aceitação:** nenhum jogador recebe dados privados; falha é comunicada; autorização aplicada além da interface.
-
-### UC-20 — Pesquisar e filtrar personagens
-
-- **Objetivo:** localizar personagens na biblioteca autorizada.
-- **Ator principal:** Mestre.
-- **RF:** RF-16, RF-66, RF-67. **RNF:** RNF-04 a RNF-06, RNF-08, RNF-22. **RN:** RN-04, RN-05, RN-41.
-- **Precondições:** mestre autenticado e biblioteca acessível.
-- **Gatilho:** mestre insere termo ou seleciona filtros.
-- **Fluxo principal:** 1. Sistema apresenta critérios disponíveis. 2. Mestre informa consulta. 3. Sistema valida filtros e pesquisa apenas escopo autorizado. 4. Sistema apresenta correspondências e estados. 5. Mestre seleciona resultado.
-- **Alternativos:** A1. Nenhum resultado; informar sem revelar registros fora do escopo. A2. Mestre limpa filtros e retorna à lista.
-- **Exceções:** E1. Critério inválido: apontar correção. E2. Consulta falha: informar erro sem resultados enganosos.
-- **Pós-condição de sucesso:** resultados autorizados apresentados. **Falha:** nenhum dado alheio exposto.
-- **Aceitação:** filtros não contornam autorização; resultados vazios e erros são claros.
+- **Objetivo/ator:** criar, consultar, editar ou remover notas privadas; Mestre.
+- **Relacionados:** RF-69; RNF-05, RNF-07, RNF-08; RN-04, RN-10, RN-41.
+- **Precondições/gatilho:** Mestre tem acesso à ficha e abre notas privadas.
+- **Fluxo principal:** 1. Sistema valida papel. 2. Apresenta notas. 3. Mestre altera. 4. Serviço confirma gravação. 5. Sistema apresenta estado salvo.
+- **Alternativas/exceções:** sem notas, apresenta vazio; Jogador recebe negação sem conteúdo; falha não marca como salva.
+- **Pós-condições:** nota privada persistida ou estado anterior mantido.
+- **Aceitação:** dados não são retornados ao jogador em interfaces, respostas ou erros.
 
 ### UC-21 — Consultar personagens vinculados
 
-- **Objetivo:** listar personagens associados à conta do jogador.
-- **Ator principal:** Jogador.
-- **RF:** RF-72, RF-73. **RNF:** RNF-04 a RNF-06, RNF-13, RNF-22. **RN:** RN-01, RN-03, RN-41.
-- **Precondições:** jogador autenticado; vínculos válidos.
-- **Gatilho:** jogador abre painel/lista de personagens.
-- **Fluxo principal:** 1. Sistema identifica jogador. 2. Recupera apenas personagens vinculados e acessíveis. 3. Apresenta lista e estados. 4. Jogador seleciona ficha (UC-22).
-- **Alternativos:** A1. Nenhum personagem vinculado; apresentar estado vazio.
-- **Exceções:** E1. Conta revogada: negar acesso. E2. Serviço falha: informar falha sem lista parcial como completa.
-- **Pós-condição de sucesso:** lista do próprio jogador apresentada. **Falha:** nenhum personagem de terceiro revelado.
-- **Aceitação:** isolamento por conta; múltiplos personagens são permitidos apenas conforme decisão proposta aprovada.
+- **Objetivo/ator:** listar fichas vinculadas; Jogador.
+- **Relacionados:** RF-06, RF-71; RNF-04, RNF-05, RNF-13; RN-01, RN-03, RN-41.
+- **Precondições/gatilho:** Jogador autenticado abre painel.
+- **Fluxo principal:** 1. Sistema identifica conta. 2. Recupera fichas vinculadas autorizadas. 3. Apresenta lista e permite abrir UC-22.
+- **Alternativas/exceções:** lista vazia indicada; acesso revogado negado; falha de consulta não expõe resultado parcial como completo.
+- **Pós-condições:** somente fichas próprias apresentadas.
+- **Aceitação:** isolamento por vínculo; múltiplos personagens por jogador e unicidade de vínculo dependem de decisão aprovada.
 
-### UC-22 — Visualizar ficha
+### UC-22 — Visualizar ficha autorizada
 
-- **Objetivo:** consultar campos autorizados de ficha.
-- **Ator principal:** Mestre ou Jogador. **Secundário:** serviço de persistência.
-- **RF:** RF-08, RF-73, RF-75, RF-76, RF-18 a RF-64. **RNF:** RNF-04 a RNF-06, RNF-13, RNF-14, RNF-22. **RN:** RN-01, RN-03 a RN-05, RN-10, RN-21, RN-24, RN-41, RN-44.
-- **Precondições:** usuário autenticado; acesso autorizado à ficha.
-- **Gatilho:** usuário seleciona ficha.
-- **Fluxo principal:** 1. Sistema valida acesso ao registro. 2. Recupera dados permitidos para o papel. 3. Calcula/apresenta derivados conforme regras documentadas. 4. Apresenta ficha e indica estado administrativo. 5. Usuário pode iniciar casos de atualização permitidos.
-- **Alternativos:** A1. Campo/regra ainda não definido; sistema não inventa valor e sinaliza indisponibilidade pertinente. A2. Ficha arquivada é consultada pelo mestre conforme política aprovada.
-- **Exceções:** E1. Sem acesso: negar sem revelar conteúdo. E2. Falha de consulta: informar erro.
-- **Pós-condição de sucesso:** conteúdo autorizado exibido. **Falha:** dados privados não retornados.
-- **Aceitação:** jogador acessa só vinculadas; notas privadas não aparecem; derivados não são editáveis diretamente em ficha completa.
+- **Objetivo/ator:** consultar informações de ficha; Mestre ou Jogador.
+- **Relacionados:** RF-08, RF-38, RF-40, RF-52, RF-65, RF-67, RF-71; RNF-04, RNF-05, RNF-14; RN-01, RN-03, RN-04, RN-05, RN-10, RN-21, RN-41.
+- **Precondições/gatilho:** ator autenticado seleciona ficha acessível.
+- **Fluxo principal:** 1. Sistema verifica permissão e vínculo. 2. Obtém campos autorizados. 3. Apresenta conteúdo e derivados calculados quando fórmula estiver definida.
+- **Alternativas/exceções:** conteúdo/fórmula pendente é identificado sem valor inventado; ficha indisponível ou falha é comunicada sem revelar conteúdo.
+- **Pós-condições:** dados autorizados exibidos; sem autorização, nenhum dado privado retornado.
+- **Aceitação:** notas privadas ocultas; jogador só vê fichas vinculadas; derivados completos não são campos editáveis.
 
-### UC-23 — Atualizar informações narrativas
+### UC-23 — Atualizar informações narrativas e anotações pessoais
 
-- **Objetivo:** editar informações narrativas autorizadas.
-- **Ator principal:** Mestre ou Jogador. **Secundário:** serviço de persistência.
-- **RF:** RF-09, RF-18 a RF-24, RF-74. **RNF:** RNF-05, RNF-06, RNF-08, RNF-09, RNF-22. **RN:** RN-03, RN-07, RN-08, RN-41.
-- **Precondições:** usuário autenticado e ficha autorizada; campo permitido para papel.
-- **Gatilho:** usuário altera um campo narrativo.
-- **Fluxo principal:** 1. Sistema apresenta campos e autorização. 2. Usuário edita. 3. Sistema valida conteúdo e permissão. 4. Sistema persiste. 5. Após confirmação, indica salvo.
-- **Alternativos:** A1. Jogador tenta nome/idade, propostos como leitura; sistema não permite edição. A2. Usuário cancela; valor anterior permanece.
-- **Exceções:** E1. Sem acesso/campo não autorizado. E2. Conteúdo inválido ou serviço falha; alteração não é declarada salva.
-- **Pós-condição de sucesso:** campo autorizado persistido. **Falha:** persistido anterior preservado/estado informado.
-- **Aceitação:** matriz proposta aplicada apenas após aprovação; erros sem vazamento; confirmação do serviço necessária.
+- **Objetivo/ator:** editar campos narrativos e notas pessoais permitidos; Mestre ou Jogador conforme matriz aprovada.
+- **Relacionados:** RF-09, RF-18, RF-24; RNF-05, RNF-08, RNF-09; RN-03, RN-07, RN-08, RN-41.
+- **Precondições/gatilho:** ator acessa ficha e seleciona campo permitido.
+- **Fluxo principal:** 1. Sistema apresenta campos editáveis. 2. Ator altera. 3. Sistema valida permissão/conteúdo. 4. Solicita gravação. 5. Confirma salvamento.
+- **Alternativas/exceções:** nome/idade em leitura para Jogador conforme proposta; cancelamento preserva versão salva; campo negado ou persistência falha é informada.
+- **Pós-condições:** somente dados permitidos persistidos.
+- **Aceitação:** não concede edição por inferência; notas pessoais nunca se confundem com notas privadas do Mestre.
 
 ### UC-24 — Gerenciar retrato
 
-- **Objetivo:** adicionar, substituir ou remover retrato autorizado.
-- **Ator principal:** Mestre ou Jogador. **Secundário:** serviço de armazenamento/persistência.
-- **RF:** RF-17, RF-74. **RNF:** RNF-05, RNF-06, RNF-08, RNF-09, RNF-23, RNF-22. **RN:** RN-03, RN-08, RN-41.
-- **Precondições:** usuário autenticado, ficha acessível e autorização de retrato; limites de formato/tamanho definidos.
-- **Gatilho:** usuário escolhe ação de retrato.
-- **Fluxo principal:** 1. Usuário seleciona imagem/remoção. 2. Sistema verifica autorização e valida formato/tamanho conforme política. 3. Sistema solicita persistência/armazenamento. 4. Aguarda confirmação. 5. Atualiza retrato visível e informa sucesso.
-- **Alternativos:** A1. Usuário cancela seleção; retrato atual permanece. A2. Substituição é cancelada antes de persistir.
-- **Exceções:** E1. Tipo/tamanho inválido ou sem permissão. E2. Serviço falha; retrato não apresentado como alterado.
-- **Pós-condição de sucesso:** retrato associado conforme confirmação. **Falha:** associação anterior não declarada substituída.
-- **Aceitação:** valida formato/tamanho; acesso segue vínculo; limites concretos ainda dependem de DP-06.
+- **Objetivo/ator:** adicionar, substituir ou remover retrato; Mestre ou Jogador conforme matriz aprovada.
+- **Relacionados:** RF-09, RF-17; RNF-05, RNF-07, RNF-08; RN-03, RN-08, RN-41.
+- **Precondições/gatilho:** ficha acessível e arquivo/ação selecionados.
+- **Fluxo principal:** 1. Sistema valida autorização, formato e tamanho definidos. 2. Solicita armazenamento. 3. Aguarda confirmação. 4. Atualiza retrato e status.
+- **Alternativas/exceções:** cancelamento preserva retrato anterior; formato/limite inválido rejeitado; falha não indica substituição concluída.
+- **Pós-condições:** retrato confirmado ou anterior mantido.
+- **Aceitação:** retrato é privado conforme ficha; limites concretos dependem da decisão registrada no planejamento.
 
 ### UC-25 — Atualizar recursos
 
-- **Objetivo:** permitir atualizar valores atuais de Vitalidade, Essência e Moral.
-- **Ator principal:** Mestre e Jogador. **Secundário:** serviço de persistência.
-- **RF:** RF-41, RF-42, RF-43, RF-44, RF-74.
-- **RNF:** RNF-05, RNF-06, RNF-08, RNF-09, RNF-17, RNF-22.
-- **RN:** RN-03, RN-08, RN-23, RN-24.
-- **Precondições:** usuário autenticado; acesso à ficha; autorização para alterar recurso.
-- **Gatilho:** usuário seleciona controle de atualização.
-- **Fluxo principal:** 1. Usuário acessa ficha. 2. Sistema apresenta valores atuais/máximos. 3. Usuário informa alteração. 4. Sistema valida novo valor. 5. Na ficha concluída, o sistema inicia salvamento automático da alteração válida. 6. Sistema aguarda confirmação da persistência. 7. Só então atualiza a apresentação como salva. 8. Se Moral, sistema recalcula estado correspondente conforme regra definida.
-- **Alternativos:** A1. Usuário cancela. A2. Informa valor igual ao atual; sistema não altera ou confirma estado sem gravação conforme política de UX a definir.
-- **Exceções:** E1. Valor abaixo de zero. E2. Valor acima do máximo. E3. Sem autorização. E4. Falha de persistência.
-- **Pós-condição de sucesso:** valor atual persistido. **Falha:** não apresentado como salvo; mensagem adequada.
-- **Aceitação:** valores fora de limites rejeitados; sem autorização rejeitada; valor válido persistido; estado de Moral atualizado; falha comunicada.
+- **Objetivo/ator:** alterar PV, PE ou PM atuais; Mestre ou Jogador conforme matriz aprovada.
+- **Relacionados:** RF-41; RNF-05, RNF-08, RNF-09; RN-03, RN-08, RN-23, RN-24.
+- **Precondições/gatilho:** ficha acessível; ator solicita alteração.
+- **Fluxo principal:** 1. Sistema apresenta valor atual e máximo. 2. Ator informa valor. 3. Sistema valida limites documentados. 4. Persiste e aguarda confirmação. 5. Atualiza apresentação; para PM, atualiza estado de Moral conforme regra documentada.
+- **Alternativas/exceções:** cancelar/valor igual não altera; negativo, acima do máximo, sem autorização ou falha são rejeitados/informados.
+- **Pós-condições:** sucesso: valor persistido; falha: não apresentado como salvo.
+- **Aceitação:** limites respeitados, estado de Moral recalculado conforme regra, falha de persistência visível.
 
 ### UC-26 — Gerenciar inventário
 
-- **Objetivo:** adicionar, remover, consultar ou atualizar itens do inventário.
-- **Ator principal:** Mestre ou Jogador. **Secundário:** serviço de persistência.
-- **RF:** RF-51 a RF-59, RF-64, RF-76. **RNF:** RNF-05, RNF-06, RNF-08, RNF-09, RNF-22. **RN:** RN-03, RN-08, RN-29, RN-30, RN-36, RN-37, RN-41.
-- **Precondições:** usuário autorizado e ficha acessível; catálogo disponível para conteúdo padrão.
-- **Gatilho:** usuário solicita alteração de item.
-- **Fluxo principal:** 1. Sistema apresenta inventário. 2. Usuário seleciona ação e item. 3. Sistema valida quantidade, campos e autorização. 4. Na ficha concluída, inicia salvamento automático da alteração válida. 5. Aguarda confirmação. 6. Atualiza inventário e estado de salvamento.
-- **Alternativos:** A1. Mestre registra item personalizado conforme RF-64. A2. Usuário cancela; inventário anterior permanece.
-- **Exceções:** E1. Quantidade negativa ou durabilidade fora do limite. E2. Item/catalogo necessário indisponível. E3. Sem autorização ou falha de persistência.
-- **Pós-condição de sucesso:** inventário atualizado e confirmado. **Falha:** não declarado salvo.
-- **Aceitação:** valida quantidades/durabilidade; catálogo não é alterado por item personalizado; papel e vínculo respeitados.
+- **Objetivo/ator:** adicionar, remover, alterar itens e marcar equipamentos ativos; Mestre ou Jogador conforme matriz aprovada.
+- **Relacionados:** RF-51, RF-52, RF-64; RNF-05, RNF-08, RNF-09; RN-03, RN-08, RN-29, RN-30, RN-37, RN-41.
+- **Precondições/gatilho:** ficha acessível; ator seleciona operação de inventário.
+- **Fluxo principal:** 1. Sistema apresenta conteúdo permitido. 2. Ator altera item/quantidade/equipamento ativo. 3. Sistema valida catálogo, quantidade e autorização. 4. Persiste alteração e confirma.
+- **Alternativas/exceções:** item customizado somente por Mestre conforme RF-64; quantidade inválida, conteúdo não documentado, negação ou falha não são confirmados.
+- **Pós-condições:** inventário atualizado após confirmação.
+- **Aceitação:** quantidade não negativa; item personalizado não modifica catálogo padrão; sem automação fora do escopo.
 
-### UC-27 — Gerenciar moedas
+### UC-27 — Gerenciar moedas e patrimônio
 
-- **Objetivo:** consultar e alterar valores monetários do personagem.
-- **Ator principal:** Mestre ou Jogador. **Secundário:** serviço de persistência.
-- **RF:** RF-60, RF-61, RF-62, RF-63, RF-76. **RNF:** RNF-05, RNF-06, RNF-08, RNF-09, RNF-22. **RN:** RN-03, RN-08, RN-30 a RN-35.
-- **Precondições:** usuário autorizado; ficha acessível; regras monetárias pertinentes definidas.
-- **Gatilho:** usuário altera moedas ou orçamento de criação.
-- **Fluxo principal:** 1. Sistema apresenta valores. 2. Usuário informa operação. 3. Sistema valida não negatividade e, em criação, orçamento aplicável. 4. Sistema calcula equivalência usando proporção documentada quando solicitada. 5. Na ficha concluída, inicia salvamento automático da alteração válida. 6. Após confirmação, apresenta valores salvos.
-- **Alternativos:** A1. Usuário cancela. A2. Consulta equivalência sem alterar saldo, se suportada.
-- **Exceções:** E1. Valor negativo. E2. Compra ultrapassa patrimônio disponível. E3. Regra de orçamento não aplicável/pendente. E4. Persistência falha.
-- **Pós-condição de sucesso:** valores confirmados. **Falha:** saldo anterior permanece ou é apresentado como estado confirmado.
-- **Aceitação:** conversão segue RN-31; dinheiro e patrimônio não são confundidos; não concluir compra acima do limite.
+- **Objetivo/ator:** registrar moedas/equivalências e validar orçamento inicial; Mestre ou Jogador conforme matriz aprovada.
+- **Relacionados:** RF-60, RF-62; RNF-05, RNF-08, RNF-09; RN-08, RN-30.
+- **Precondições/gatilho:** ficha acessível; operação monetária solicitada.
+- **Fluxo principal:** 1. Sistema apresenta valores. 2. Ator informa alteração/compra. 3. Sistema valida dados usando regras autorizadas de [Regras do RPG](regras-do-rpg.md). 4. Persiste e confirma.
+- **Alternativas/exceções:** consulta sem alteração; valores negativos ou compra inválida rejeitados; regra de orçamento pendente bloqueia validação dependente; falha não mostra como salvo.
+- **Pós-condições:** alteração válida persistida ou estado anterior mantido.
+- **Aceitação:** conversão e patrimônio usam somente valores documentados; dinheiro inicial e orçamento não são confundidos.
 
 ### UC-28 — Atualizar durabilidade
 
-- **Objetivo:** alterar durabilidade atual de equipamento.
-- **Ator principal:** Mestre ou Jogador. **Secundário:** serviço de persistência.
-- **RF:** RF-54 a RF-56, RF-74. **RNF:** RNF-05, RNF-06, RNF-08, RNF-09, RNF-22. **RN:** RN-03, RN-08, RN-36.
-- **Precondições:** equipamento associado à ficha; usuário autorizado.
-- **Gatilho:** usuário altera durabilidade.
-- **Fluxo principal:** 1. Sistema apresenta valor atual e máximo. 2. Usuário informa novo valor. 3. Sistema valida limites. 4. Na ficha concluída, inicia salvamento automático da alteração válida. 5. Após confirmação, apresenta valor atualizado como salvo.
-- **Alternativos:** A1. Usuário cancela ou mantém valor atual.
-- **Exceções:** E1. Valor negativo ou superior ao máximo. E2. Equipamento sem durabilidade máxima documentada. E3. Sem autorização/falha de serviço.
-- **Pós-condição de sucesso:** valor persistido dentro dos limites. **Falha:** não confirmado.
-- **Aceitação:** não ultrapassa máximo; se máximo não definido, não inferir; falha comunicada.
+- **Objetivo/ator:** alterar durabilidade de equipamento; Mestre ou Jogador conforme matriz aprovada.
+- **Relacionados:** RF-56; RNF-05, RNF-08, RNF-09; RN-03, RN-08, RN-36.
+- **Precondições/gatilho:** equipamento possui limite documentado e ator autorizado solicita mudança.
+- **Fluxo principal:** 1. Sistema apresenta atual/máximo. 2. Ator informa valor. 3. Sistema valida limites. 4. Persiste e confirma.
+- **Alternativas/exceções:** cancelamento não altera; sem máximo definido, não inferir; valor inválido/sem permissão/falha rejeitado.
+- **Pós-condições:** sucesso persistido dentro do limite; falha não confirmada.
+- **Aceitação:** valor atual não supera máximo documentado.
 
 ### UC-29 — Gerenciar condições
 
-- **Objetivo:** adicionar, consultar, atualizar ou remover condições de ficha.
-- **Ator principal:** Mestre ou Jogador. **Secundário:** serviço de persistência.
-- **RF:** RF-47, RF-48, RF-49, RF-74. **RNF:** RNF-05, RNF-06, RNF-08, RNF-09, RNF-17, RNF-22. **RN:** RN-03, RN-08, RN-27, RN-28, RN-41.
-- **Precondições:** usuário autorizado; condição/intensidade aplicável documentada.
-- **Gatilho:** usuário solicita gerenciamento de condição.
-- **Fluxo principal:** 1. Sistema apresenta condições existentes e opções documentadas. 2. Usuário adiciona, altera intensidade ou remove. 3. Sistema valida autorização e limites definidos. 4. Na ficha concluída, inicia salvamento automático da alteração válida. 5. Após confirmação, atualiza ficha e informa salvamento.
-- **Alternativos:** A1. Usuário cancela. A2. Condição sem intensidade progressiva é registrada sem campo de nível, se assim definido no conteúdo aprovado.
-- **Exceções:** E1. Condição/efeito/limite não documentado: não inventar. E2. Intensidade fora do limite. E3. Persistência falha.
-- **Pós-condição de sucesso:** condição persistida sem automação de combate. **Falha:** estado não indicado como salvo.
-- **Aceitação:** limites documentados respeitados; não automatiza efeitos fora do escopo; falhas de persistência visíveis.
-
-### UC-30 — Gerenciar anotações pessoais
-
-- **Objetivo:** criar, consultar, editar ou remover anotações pessoais da ficha.
-- **Ator principal:** Mestre ou Jogador. **Secundário:** serviço de persistência.
-- **RF:** RF-24, RF-74. **RNF:** RNF-05, RNF-06, RNF-08, RNF-09, RNF-22. **RN:** RN-03, RN-08, RN-10, RN-41.
-- **Precondições:** usuário autenticado; ficha acessível; permissão para a anotação pessoal.
-- **Gatilho:** usuário abre anotações pessoais ou solicita alteração.
-- **Fluxo principal:** 1. Sistema apresenta anotações pessoais autorizadas. 2. Usuário cria/edita/remove. 3. Sistema valida permissão. 4. Sistema persiste. 5. Após confirmação, apresenta estado salvo.
-- **Alternativos:** A1. Usuário cancela; conteúdo persistido não muda. A2. Lista vazia; sistema informa ausência.
-- **Exceções:** E1. Sem acesso à ficha. E2. Confusão com anotação privada de mestre: manter áreas e autorizações separadas. E3. Persistência falha.
-- **Pós-condição de sucesso:** anotação pessoal persistida. **Falha:** não declarada como salva.
-- **Aceitação:** jogador acessa só anotações permitidas da própria ficha; anotações privadas do mestre nunca são expostas; falha visível.
+- **Objetivo/ator:** adicionar, consultar, atualizar ou remover condição; Mestre ou Jogador conforme matriz aprovada.
+- **Relacionados:** RF-47; RNF-05, RNF-08, RNF-09; RN-03, RN-08, RN-27, RN-28, RN-41.
+- **Precondições/gatilho:** ficha acessível; condição/limite aplicável documentado.
+- **Fluxo principal:** 1. Sistema apresenta condições documentadas. 2. Ator altera registro/intensidade. 3. Sistema valida autorização e limites. 4. Persiste e confirma.
+- **Alternativas/exceções:** cancelamento não altera; regra/efeito/limite não documentado não é inventado; falha não indica gravação concluída.
+- **Pós-condições:** condição persistida; nenhum efeito automatizado fora do escopo.
+- **Aceitação:** limites autorais respeitados e nenhuma automação de combate adicionada.
 
 ## Matriz de rastreabilidade
 
-Prioridades refletem prioridade dos RF relacionados no README (Essencial/Importante/Desejável); casos com dependência de decisão ou regra seguem **Proposto/revisão**, não estão aprovados para implementação.
-
-| Caso de uso | Requisitos funcionais | Regras de negócio | Ator | Prioridade | Situação |
+| Caso | RF consolidados | RN | Ator | Prioridade | Situação |
 |---|---|---|---|---|---|
-| UC-01 | RF-01, RF-03, RF-06 | RN-01, RN-02, RN-09 | Mestre/Jogador | Essencial | Revisão; fluxo de convite pendente |
-| UC-02 | RF-02 | RN-01 | Mestre/Jogador | Essencial | Revisão |
-| UC-03 | RF-01, RF-04 | RN-01, RN-09 | Mestre/Jogador | Essencial | Revisão; política do serviço pendente |
-| UC-04 | RF-01, RF-03, RF-05, RF-06 | RN-01, RN-02, RN-09 | Mestre | Essencial | Proposta pendente |
-| UC-05 | RF-05, RF-06 | RN-01 a RN-04, RN-09 | Mestre | Essencial | Proposta pendente |
-| UC-06 | RF-07, RF-13, RF-17 a RF-40, RF-51 a RF-64, RF-68 | RN-06, RN-11 a RN-22, RN-29, RN-32 a RN-37 | Mestre | Essencial | Revisão; catálogo/fórmulas incompletos |
-| UC-07 | RF-07, RF-12 | RN-18, RN-20, RN-41 | Mestre | Essencial | Revisão |
-| UC-08 | RF-07, RF-13, RF-38, RF-39, RF-63 | RN-11 a RN-22, RN-30 a RN-36 | Mestre | Essencial | Bloqueado por regras pendentes |
-| UC-09 | RF-09, RF-18 a RF-40, RF-51 a RF-64, RF-70, RF-74 | RN-03, RN-04, RN-07, RN-08, RN-11 a RN-22, RN-41 a RN-44 | Mestre | Essencial | Revisão; permissões propostas |
-| UC-10 | RF-05, RF-06, RF-11 | RN-03, RN-04, RN-06, RN-09 | Mestre | Essencial | Proposta pendente |
-| UC-11 | RF-05, RF-06, RF-11 | RN-03, RN-04, RN-06, RN-09 | Mestre | Essencial | Proposta pendente |
-| UC-12 | RF-08, RF-15, RF-65, RF-66 | RN-01, RN-04, RN-40, RN-41 | Mestre | Essencial | Revisão |
-| UC-13 | RF-07, RF-13, RF-18 a RF-64, RF-67, RF-68 | RN-05, RN-11, RN-18 a RN-22, RN-29, RN-37, RN-41 a RN-44 | Mestre | Essencial | Proposta NPC simplificado pendente |
-| UC-14 | RF-08, RF-67, RF-68 | RN-05, RN-41 | Mestre | Essencial | Revisão |
-| UC-15 | RF-14 | RN-06, RN-38, RN-41 | Mestre | Importante | Revisão; campos copiados pendentes |
-| UC-16 | RF-15 | RN-04, RN-40, RN-41 | Mestre | Importante | Proposta de estado pendente |
-| UC-17 | RF-08, RF-15 | RN-04, RN-40, RN-41 | Mestre | Importante | Proposta de estado pendente |
-| UC-18 | RF-10, RF-68 | RN-06, RN-39, RN-41 | Mestre | Essencial | Revisão; retenção pendente |
+| UC-01 | RF-01, RF-03, RF-06 | RN-01, RN-02, RN-09 | Mestre/Jogador | Essencial | Revisão |
+| UC-03 | RF-01 | RN-01, RN-09 | Mestre/Jogador | Essencial | Recuperação depende do serviço |
+| UC-04 | RF-03, RF-05, RF-06 | RN-01, RN-02, RN-04, RN-09 | Mestre | Essencial | Convite/revogação propostos |
+| UC-06 | RF-07, RF-12, RF-13, RF-25, RF-26, RF-28, RF-30, RF-33, RF-35, RF-37, RF-38, RF-40, RF-51, RF-52, RF-60, RF-62, RF-67 | RN-06, RN-11, RN-18 a RN-22, RN-29, RN-30, RN-36 | Mestre | Essencial | Modelo e mecânicas dependentes |
+| UC-09 | RF-09, RF-18, RF-24, RF-25, RF-26, RF-28, RF-30, RF-33, RF-35, RF-37, RF-38, RF-40, RF-41, RF-47, RF-50, RF-51, RF-52, RF-56, RF-60, RF-62, RF-64, RF-69, RF-70 | RN-03, RN-04, RN-07, RN-08, RN-11, RN-21, RN-22, RN-41 | Mestre/Jogador* | Essencial | Matriz proposta |
+| UC-10 | RF-05, RF-06, RF-11 | RN-03, RN-04, RN-06, RN-09 | Mestre | Essencial | Cardinalidade pendente |
+| UC-12 | RF-08, RF-16, RF-65 | RN-01, RN-04, RN-40, RN-41 | Mestre | Importante | Revisão |
+| UC-13 | RF-07, RF-09, RF-13, RF-51, RF-52, RF-67 | RN-05, RN-11, RN-19, RN-20, RN-29, RN-37, RN-41 | Mestre | Essencial | Modelo NPC pendente |
+| UC-15 | RF-14 | RN-06, RN-38, RN-41 | Mestre | Importante | Política de cópia pendente |
+| UC-16 | RF-15 | RN-04, RN-40, RN-41 | Mestre | Importante | Estado proposto |
+| UC-18 | RF-10 | RN-06, RN-39, RN-41 | Mestre | Essencial | Retenção pendente |
 | UC-19 | RF-69 | RN-04, RN-10, RN-41 | Mestre | Essencial | Revisão |
-| UC-20 | RF-16, RF-66, RF-67 | RN-04, RN-05, RN-41 | Mestre | Importante | Revisão; critérios de busca pendentes |
-| UC-21 | RF-71, RF-72, RF-73 | RN-01, RN-03, RN-41 | Jogador | Essencial | Proposta vínculo pendente |
-| UC-22 | RF-08, RF-18 a RF-64, RF-73, RF-75, RF-76 | RN-01, RN-03 a RN-05, RN-10, RN-21, RN-24, RN-41, RN-44 | Mestre/Jogador | Essencial | Revisão |
-| UC-23 | RF-09, RF-18 a RF-24, RF-74 | RN-03, RN-07, RN-08, RN-41 | Mestre/Jogador | Essencial | Proposta de campos pendente |
-| UC-24 | RF-17, RF-74 | RN-03, RN-08, RN-41 | Mestre/Jogador | Essencial | Revisão; limites de upload pendentes |
-| UC-25 | RF-41 a RF-44, RF-74 | RN-03, RN-08, RN-23, RN-24 | Mestre/Jogador | Essencial | Revisão; permissões propostas |
-| UC-26 | RF-51 a RF-59, RF-64, RF-76 | RN-03, RN-08, RN-29, RN-30, RN-36, RN-37, RN-41 | Mestre/Jogador | Essencial | Revisão; catálogo pendente |
-| UC-27 | RF-60 a RF-63, RF-76 | RN-03, RN-08, RN-30 a RN-35 | Mestre/Jogador | Essencial | Revisão |
-| UC-28 | RF-54 a RF-56, RF-74 | RN-03, RN-08, RN-36 | Mestre/Jogador | Essencial | Revisão |
-| UC-29 | RF-47 a RF-49, RF-74 | RN-03, RN-08, RN-27, RN-28, RN-41 | Mestre/Jogador | Essencial | Bloqueado por conteúdo de condições pendente |
-| UC-30 | RF-24, RF-74 | RN-03, RN-08, RN-10, RN-41 | Mestre/Jogador | Importante | Revisão; distinção de notas pendente |
+| UC-21 | RF-06, RF-71 | RN-01, RN-03, RN-41 | Jogador | Essencial | Vínculo proposto |
+| UC-22 | RF-08, RF-38, RF-40, RF-52, RF-65, RF-67, RF-71 | RN-01, RN-03, RN-04, RN-05, RN-10, RN-21, RN-41 | Mestre/Jogador | Essencial | Revisão |
+| UC-23 | RF-09, RF-18, RF-24 | RN-03, RN-07, RN-08, RN-41 | Mestre/Jogador* | Essencial | Matriz proposta |
+| UC-24 | RF-09, RF-17 | RN-03, RN-08, RN-41 | Mestre/Jogador* | Essencial | Limite de arquivo pendente |
+| UC-25 | RF-41 | RN-03, RN-08, RN-23, RN-24 | Mestre/Jogador* | Essencial | Política de máximo pendente |
+| UC-26 | RF-51, RF-52, RF-64 | RN-03, RN-08, RN-29, RN-30, RN-37, RN-41 | Mestre/Jogador* | Essencial | Catálogo pendente |
+| UC-27 | RF-60, RF-62 | RN-08, RN-30 | Mestre/Jogador* | Essencial | Regras monetárias na fonte RPG |
+| UC-28 | RF-56 | RN-03, RN-08, RN-36 | Mestre/Jogador* | Essencial | Máximos documentados |
+| UC-29 | RF-47 | RN-03, RN-08, RN-27, RN-28, RN-41 | Mestre/Jogador* | Essencial | Conteúdo de condições pendente |
 
-### Cobertura e lacunas
+\* Operação do jogador depende da aprovação da matriz no README. Requisitos não funcionais são critérios transversais; estratégia em [Plano de testes](plano-de-testes.md).
 
-- **RF sem caso dedicado (cobertos em fluxos mais amplos):** RF-30, RF-31, RF-32, RF-33, RF-34, RF-35, RF-36, RF-45, RF-46 e RF-50. Estão cobertos, respectivamente, nos fluxos de criação/edição (UC-06/08/09), visualização (UC-22) e inventário/condições (UC-26/29), sem especificação individual por requisito. RF-77, RF-78, RF-79 e RF-80 são futuros e não possuem caso de uso detalhado nesta etapa. RF-02 está coberto no UC-02.
-- **RNF transversais:** RNF-01, RNF-02, RNF-03, RNF-10, RNF-11, RNF-13 a RNF-21 e RNF-24 não têm caso de uso individual; devem ser critérios transversais de design, arquitetura, teste e operação. RNF-18/20/24 especialmente dependem de implantação.
-- **RN sem cobertura individual:** RN-12 a RN-19, RN-25, RN-26, RN-28, RN-31 a RN-35, RN-37, RN-42 e RN-43 aparecem em casos agrupados ou dependem de catálogo/testes. Verificar rastreabilidade item a item durante revisão; nenhuma mecânica pendente é presumida.
+### Correspondência dos casos de uso anteriores
 
-## Propostas de novos requisitos para aprovação
+| Casos anteriores | Consolidado |
+|---|---|
+| UC-01, UC-02 | UC-01 |
+| UC-03 | UC-03 |
+| UC-04, UC-05 | UC-04 |
+| UC-06, UC-07, UC-08 | UC-06 |
+| UC-09 | UC-09 |
+| UC-10, UC-11 | UC-10 |
+| UC-12, UC-20 | UC-12 |
+| UC-13, UC-14 | UC-13 |
+| UC-15 | UC-15 |
+| UC-16, UC-17 | UC-16 |
+| UC-18 | UC-18 |
+| UC-19 | UC-19 |
+| UC-21 | UC-21 |
+| UC-22 | UC-22 |
+| UC-23, UC-30 | UC-23 |
+| UC-24 | UC-24 |
+| UC-25 | UC-25 |
+| UC-26 | UC-26 |
+| UC-27 | UC-27 |
+| UC-28 | UC-28 |
+| UC-29 | UC-29 |
 
-Não foram atribuídos IDs formais; usar IDs RF existentes sem renumerar. As propostas RF-P01 a RF-P08 constam no README: convite sem cadastro público; revogação preservando dados; estados e restauração; modelo simplificado de NPC; autosave e estado de persistência; ajuste de recurso máximo; bloqueio de edição de derivados; cardinalidade de vínculo. A especificação de casos UC-04/05, UC-13, UC-16/17, UC-25/26/29 e fluxos de vínculo depende da aprovação dessas propostas.
-
-## Dependências que bloqueiam decisões técnicas
-
-Antes de arquitetura detalhada/modelagem: aprovar matriz e convites; definir retenção/exclusão e revogação; aprovar cardinalidades e lifecycle; distinguir PJ/NPC e modelos; aprovar política de salvamento concorrente/offline; definir campos e propriedades de fichas completas/simplificadas; resolver fórmulas, catálogos e conteúdos mecânicos usados em validação/cálculo. Ver [Planejamento](planejamento.md), [Backlog](backlog.md) e [Regras do RPG](regras-do-rpg.md).
+RF-77 a RF-80 são funcionalidades futuras sem fluxo detalhado no MVP. Catálogos, valores, habilidades e fórmulas pendentes não bloqueiam a modelagem estrutural de toda a aplicação; bloqueiam somente fluxos/validações que dependem deles.

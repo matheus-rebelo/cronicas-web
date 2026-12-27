@@ -18,4 +18,4 @@ Vitest e Playwright; versões, configuração e cobertura-alvo **pendentes**.
 
 ## Critérios pendentes
 
-Matriz de papéis/permissões, dados de teste, ambientes, estratégia de mocks, limites de cobertura, execução no CI e critérios de aceite por funcionalidade.
+Dados de teste, ambientes, estratégia de mocks, limites de cobertura, execução no CI e critérios de aceite por funcionalidade. A matriz de permissões é a do [`README.md`](../README.md); requisitos consolidados e IDs de casos estão em [`casos-de-uso.md`](casos-de-uso.md). Não manter cópias desses catálogos neste plano. O cenário de medição de desempenho (RNF-03) consta entre decisões em [`planejamento.md`](planejamento.md#decisoes-pendentes).

@@ -2,7 +2,7 @@
 
 ## Objetivo
 
-Registrar a arquitetura aprovada e suas decisões. Este documento não configura nem implementa infraestrutura.
+Registrar a arquitetura e as decisões técnicas após aprovação. Este documento não configura nem implementa infraestrutura.
 
 ## Direção tecnológica prevista
 
@@ -15,6 +15,6 @@ Next.js, React, TypeScript e Tailwind CSS para a aplicação; Supabase e Postgre
 - Aplicar autorização no servidor e isolamento de dados por usuário/escopo autorizado.
 - Não expor segredos no cliente, repositório ou logs.
 
-## Decisões pendentes
+## Estado e dependências
 
-Diagrama e limites de módulos; estratégia de autenticação; políticas de autorização/RLS; ambientes; integração e tratamento de erros; observabilidade; ADRs; implantação e recuperação.
+Este documento descreve princípios, não decisões aprovadas nem arquitetura implementada. Decisões de identidade, autorização e persistência que afetam a arquitetura estão centralizadas em [`planejamento.md`](planejamento.md#decisoes-pendentes). Adotar a stack e os limites finais após aprovação; não é necessário aguardar definições mecânicas sem impacto estrutural.

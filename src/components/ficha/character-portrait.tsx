@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { saveCharacterPortrait } from "@/app/personagens/actions";
+import { checkCharacterPortraitAccess, saveCharacterPortrait } from "@/app/personagens/actions";
 import { createClient } from "@/lib/supabase/client";
-import { validatePortraitUpload } from "@/lib/validation/portrait";
+import { detectPortraitMime, validatePortraitUpload } from "@/lib/validation/portrait";
 import { SectionCard } from "@/components/ui/section-card";
 
 const BUCKET = "character-portraits";
@@ -25,7 +25,35 @@ export function CharacterPortrait({ characterId, path, signedUrl }: {
   async function upload(file: File | undefined) {
     if (!file || !characterId) return;
     setFeedback(null);
-    const validationError = validatePortraitUpload(file.type, file.size);
+    const access = await checkCharacterPortraitAccess(characterId);
+    if (!access.ok) {
+      setFeedback(access.error);
+      return;
+    }
+
+    let supabase: ReturnType<typeof createClient>;
+    try {
+      supabase = createClient();
+      const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
+      if (claimsError || claimsData?.claims?.sub !== access.profileId) {
+        setFeedback("Sua sessão não está válida no navegador. Entre novamente e tente de novo.");
+        return;
+      }
+    } catch {
+      setFeedback("Não foi possível verificar sua sessão. Entre novamente e tente de novo.");
+      return;
+    }
+
+    const signature = detectPortraitMime(new Uint8Array(await file.slice(0, 12).arrayBuffer()));
+    if (!signature) {
+      setFeedback("O conteúdo do arquivo não corresponde a JPEG, PNG ou WebP.");
+      return;
+    }
+    if (file.type && file.type !== signature) {
+      setFeedback("O tipo declarado pelo arquivo não corresponde ao seu conteúdo.");
+      return;
+    }
+    const validationError = validatePortraitUpload(signature, file.size);
     if (validationError) {
       setFeedback(validationError);
       return;
@@ -35,14 +63,23 @@ export function CharacterPortrait({ characterId, path, signedUrl }: {
     const objectPath = `${characterId}/portrait`;
     const hadPreviousObject = currentPath === objectPath;
     try {
-      const supabase = createClient();
       const { error: uploadError } = await supabase.storage.from(BUCKET).upload(objectPath, file, {
         upsert: true,
-        contentType: file.type,
+        contentType: signature,
         cacheControl: "3600",
       });
       if (uploadError) {
-        setFeedback("Não foi possível enviar a imagem. Confirme se a migration de Storage foi aplicada.");
+        if (process.env.NODE_ENV === "development") {
+          console.error("Supabase portrait upload failed", {
+            name: uploadError.name,
+            statusCode: uploadError.statusCode,
+            message: uploadError.message,
+            bucket: BUCKET,
+            objectPath,
+            contentType: signature,
+          });
+        }
+        setFeedback("Não foi possível enviar a imagem. Confirme sua sessão e o acesso à ficha.");
         return;
       }
 

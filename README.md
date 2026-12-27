@@ -1,299 +1,186 @@
 # Crônicas de Erberus — Gerenciador de Personagens
 
-> Aplicação web privada para criação, armazenamento e gerenciamento de fichas de personagens do Sistema das Crônicas.
+> Aplicação web privada para gerenciamento de fichas de personagens do Sistema das Crônicas.
 
-**Versão documental:** 0.1.0 · **Status:** planejamento e revisão · **Metodologia:** Kanban incremental
+**Versão documental:** 0.1.0 · **Status:** planejamento · **Metodologia:** desenvolvimento incremental
 
 ## 1. Apresentação
 
-Crônicas de Erberus é um cenário autoral de RPG de mesa com regras próprias, o Sistema das Crônicas. Este projeto propõe uma aplicação web para administrar fichas usadas por mestres e jogadores, apoiando as sessões sem substituir a condução narrativa ou a arbitragem do mestre.
+Crônicas de Erberus é um cenário autoral de RPG de mesa com regras próprias, o Sistema das Crônicas. O projeto propõe uma aplicação web para que mestre e jogadores gerenciem fichas usadas nas sessões, sem substituir a condução narrativa ou a arbitragem do mestre.
 
 ## 2. Proposta
 
-Centralizar fichas e oferecer ferramentas compatíveis com as particularidades do Sistema das Crônicas. O acesso será restrito conforme identidade, vínculo e autorização; os detalhes ainda sujeitos a aprovação estão reunidos em [Planejamento — decisões pendentes](docs/planejamento.md#decisoes-pendentes).
+Centralizar fichas em um espaço privado e compatível com o Sistema das Crônicas, apoiando a criação, consulta e atualização autorizada de personagens.
 
 ## 3. Objetivos
 
-### Objetivo geral
+- Oferecer ao mestre ferramentas para administrar usuários, fichas e NPCs privados.
+- Permitir que jogadores consultem e atualizem informações autorizadas de seus personagens.
+- Validar fichas e calcular características derivadas somente conforme regras documentadas.
+- Proteger informações privadas e manter a aplicação simples e evolutiva.
 
-Desenvolver uma aplicação web segura, responsiva e utilizável para criação, gerenciamento e consulta de fichas do Sistema das Crônicas.
+## 4. Escopo
 
-### Objetivos específicos
+### MVP
 
-- Centralizar fichas e facilitar o acesso autorizado de jogadores e mestres.
-- Apoiar a criação e validação de fichas conforme regras documentadas.
-- Calcular características derivadas somente quando suas fórmulas estiverem definidas.
-- Facilitar a gestão de informações narrativas, recursos, condições e equipamentos.
-- Preservar a privacidade e permitir evolução da aplicação sem duplicar regras do RPG.
+Autenticação e permissões; áreas de mestre e jogador; criação, edição e visualização de fichas; rascunhos e validação; vínculo de personagens; informações narrativas; atributos e opções mecânicas; cálculos documentados; recursos, condições, equipamentos e inventário; retratos; notas privadas do mestre; biblioteca privada de NPCs; interface responsiva.
 
-## 4. Público-alvo
-
-- **Mestre:** administra usuários e fichas, cria personagens e mantém informações privadas.
-- **Jogador:** consulta e atualiza campos autorizados dos personagens vinculados à sua conta.
-
-## 5. Escopo
-
-### Essencial para o MVP
-
-Autenticação e controle de acesso; áreas do mestre e do jogador; criação, edição, validação e rascunhos; vínculo de personagens; fichas completas de PJ; biblioteca privada de NPCs; identidade e informações narrativas; atributos e perícias; opções de etnia/origem/perfil, talentos e habilidades; características derivadas com fórmulas definidas; recursos, condições, equipamentos, inventário e moedas; retratos; notas privadas do mestre; interface responsiva.
-
-Os requisitos funcionais abaixo são a referência detalhada. Prioridades e modelos de ficha NPC simplificada permanecem sujeitos às decisões listadas no [Planejamento](docs/planejamento.md).
+Ficha simplificada de NPC, salvamento automático e algumas permissões permanecem propostas até aprovação. Regras/catálogos mecânicos pendentes bloqueiam somente as funções que deles dependem.
 
 ### Fora do escopo inicial
 
-VTT/tabuleiro, mapas e movimentação interativos, automação de combate/iniciativa/rolagem de dados, comunicação, compêndio público, sincronização contínua com Obsidian, geração de imagens por IA, marketplace, progressão automatizada, múltiplas campanhas e operação integral offline. Recursos futuros explicitamente priorizados aparecem como desejáveis nos RF; os demais não são compromisso de entrega.
+VTT/tabuleiro, mapas e movimentação interativos, automação de combate/iniciativa/rolagem, comunicação, compêndio público, sincronização contínua com Obsidian, geração de imagens por IA, marketplace, progressão automatizada, múltiplas campanhas e operação integral offline. RF-77 mantém funções futuras identificadas sem incluí-las no MVP.
 
-## 6. Requisitos funcionais
+## 5. Requisitos funcionais
 
-Identificadores mantidos são âncoras estáveis. IDs anteriores consolidados não serão reutilizados; a [tabela de correspondência](#correspondencia-dos-requisitos-funcionais) preserva rastreabilidade.
+Os IDs mantidos são âncoras históricas. Os demais IDs antigos não serão reutilizados. Correspondência completa RF-01 a RF-80 após consolidação:
 
 | ID | Requisito consolidado | Prioridade |
 |---|---|---|
 | RF-01 | Autenticar usuário, encerrar sessão e recuperar acesso. | Essencial |
-| RF-03 | Identificar os papéis de mestre e jogador. | Essencial |
-| RF-05 | Mestre administrar acesso de jogadores, incluindo convite e revogação, conforme política aprovada. | Essencial |
+| RF-03 | Identificar e distinguir os papéis de mestre e jogador. | Essencial |
+| RF-05 | Mestre administrar acesso dos jogadores, incluindo convite e revogação conforme decisões aprovadas. | Essencial |
 | RF-06 | Restringir dados e operações conforme papel, vínculo e permissões. | Essencial |
-| RF-07 | Mestre criar ficha de personagem jogador (PJ). | Essencial |
-| RF-08 | Consultar ficha completa autorizada, em área adequada ao papel. | Essencial |
-| RF-09 | Editar informações de ficha conforme autorização do usuário. | Essencial |
-| RF-10 | Mestre excluir ficha mediante confirmação. | Essencial |
-| RF-11 | Mestre vincular ou desvincular personagem de conta de jogador. | Essencial |
-| RF-12 | Salvar fichas incompletas como rascunho. | Essencial |
-| RF-13 | Validar ficha completa antes da conclusão, usando regras aplicáveis documentadas. | Essencial |
-| RF-14 | Duplicar ficha como personagem independente. | Importante |
-| RF-15 | Arquivar e restaurar fichas sem apagar seus dados. | Importante |
+| RF-07 | Mestre criar e gerenciar fichas: editar, salvar rascunho, duplicar, arquivar/restaurar e excluir com confirmação. | Essencial; duplicação e arquivamento importantes |
+| RF-08 | Usuário consultar ficha completa à qual tenha acesso. | Essencial |
+| RF-11 | Mestre vincular e desvincular personagem de conta de jogador. | Essencial |
+| RF-13 | Validar conclusão de fichas com regras documentadas e persistir alterações; não indicar gravação como concluída antes da confirmação. | Essencial |
 | RF-16 | Pesquisar e filtrar personagens por nome e critérios disponíveis. | Importante |
-| RF-17 | Adicionar, substituir e remover retrato de personagem. | Essencial |
-| RF-18 | Registrar identidade e conteúdo narrativo: nome, idade, aparência, histórico, personalidade, motivações, objetivos, crenças, princípios éticos e reino de origem. | Essencial |
-| RF-24 | Registrar anotações pessoais complementares da ficha. | Importante |
-| RF-25 | Registrar e validar atributos Físico, Agilidade, Mente e Alma. | Essencial |
-| RF-26 | Registrar perícias, graus, especializações e distribuições concedidas por origem/aprendizado, conforme regras documentadas. | Essencial |
-| RF-28 | Selecionar etnia/ramificação e associar talento étnico correspondente. | Essencial |
-| RF-30 | Selecionar a origem do personagem. | Essencial |
-| RF-33 | Selecionar perfil e associar habilidade correspondente. | Essencial |
-| RF-35 | Consultar trilhas e registrar habilidades de treinamento adquiridas. | Essencial |
-| RF-37 | Registrar nível sem automatizar progressão enquanto regras não estiverem definidas. | Essencial |
-| RF-38 | Calcular e atualizar características secundárias documentadas, incluindo Defesa Natural e deslocamento natural; não permitir edição direta em ficha completa. | Essencial |
-| RF-40 | Consultar descrições, custos, requisitos e efeitos documentados de talentos e habilidades. | Essencial |
-| RF-41 | Exibir máximos e controlar valores atuais de PV, PE e PM; identificar estado de Moral conforme regras documentadas. | Essencial |
-| RF-47 | Registrar, atualizar e remover condições; exibir descrições e níveis progressivos documentados. | Essencial |
-| RF-50 | Registrar modificadores circunstanciais sem alterar permanentemente valores naturais. | Importante |
-| RF-51 | Consultar catálogo documentado de equipamentos, armas, armaduras, escudos e suprimentos medicinais. | Essencial |
-| RF-52 | Gerenciar inventário, pertences, itens, quantidades e equipamentos ativos; consultar inventário. | Essencial |
-| RF-56 | Controlar durabilidade atual dos equipamentos aplicáveis. | Essencial |
-| RF-60 | Registrar moedas de cobre, prata e ouro e calcular equivalências documentadas. | Essencial |
-| RF-62 | Controlar patrimônio da criação e impedir compras iniciais acima do orçamento aplicável. | Essencial |
-| RF-64 | Mestre registrar equipamento personalizado sem modificar automaticamente o catálogo padrão. | Importante |
-| RF-65 | Disponibilizar painel do mestre e acesso à biblioteca de fichas sob sua administração. | Essencial |
-| RF-67 | Manter biblioteca privada de NPCs e permitir ao mestre criar, consultar, editar e excluir suas fichas. | Essencial |
-| RF-69 | Mestre registrar e consultar anotações privadas, inacessíveis ao jogador. | Essencial |
-| RF-70 | Mestre realizar ajustes autorizados, sem contornar regras documentadas ou permissões. | Importante |
-| RF-71 | Disponibilizar painel do jogador e listar personagens vinculados à conta. | Essencial |
-| RF-77 | Exportar fichas em formato apropriado para impressão/PDF. | Desejável/futuro |
-| RF-78 | Consultar histórico de alterações. | Desejável/futuro |
-| RF-79 | Automatizar progressão quando as regras correspondentes forem definidas. | Desejável/futuro |
-| RF-80 | Organizar personagens e jogadores em múltiplas campanhas independentes. | Desejável/futuro; fora do MVP |
+| RF-17 | Adicionar, substituir e remover retrato, respeitando validação e autorização. | Essencial |
+| RF-18 | Registrar identidade, aparência, histórico, personalidade, motivações, objetivos, crenças, princípios, origem narrativa e anotações pessoais. | Essencial |
+| RF-25 | Registrar atributos, perícias, graus, especializações e distribuições de perícias conforme regras documentadas. | Essencial |
+| RF-28 | Selecionar etnia, origem, perfil, trilhas, talentos e habilidades e associar os conteúdos correspondentes conforme regras documentadas. | Essencial |
+| RF-38 | Calcular e atualizar características derivadas documentadas, incluindo Defesa Natural e deslocamento; não editar derivados diretamente em ficha completa. | Essencial |
+| RF-41 | Exibir e atualizar PV, PE e PM; apresentar estado de Moral e gerenciar condições/modificadores conforme regras documentadas. | Essencial; modificadores importantes |
+| RF-51 | Consultar catálogo; gerenciar equipamentos, inventário, quantidades, equipamentos ativos, durabilidade, suprimentos e moedas; validar patrimônio inicial e permitir itens personalizados do mestre. | Essencial; itens personalizados importantes |
+| RF-65 | Disponibilizar área do mestre para gerenciar jogadores, fichas, biblioteca privada de NPCs e anotações privadas; ajustes somente quando autorizados. | Essencial |
+| RF-71 | Disponibilizar área do jogador para listar fichas vinculadas, consultar conteúdo e atualizar somente campos autorizados. | Essencial |
+| RF-77 | Futuramente, considerar exportação, histórico, progressão automatizada após definição das regras e múltiplas campanhas. | Desejável/futuro; não MVP |
 
-### Correspondência dos requisitos funcionais
+### Correspondência dos requisitos funcionais anteriores
 
-Um ID à direita é o requisito consolidado que mantém a referência. IDs descontinuados não serão reaproveitados.
-
-| Requisitos anteriores | Consolidados em |
+| IDs anteriores | Consolidado em |
 |---|---|
 | RF-01, RF-02, RF-04 | RF-01 |
 | RF-03 | RF-03 |
 | RF-05 | RF-05 |
 | RF-06 | RF-06 |
-| RF-07 (criação de PJ) | RF-07; criação de NPC tratada especificamente por RF-67 |
+| RF-07, RF-09, RF-10, RF-12, RF-14, RF-15 | RF-07 |
 | RF-08, RF-73 | RF-08 |
-| RF-09, RF-74 | RF-09 |
-| RF-10 | RF-10 |
 | RF-11 | RF-11 |
-| RF-12 | RF-12 |
 | RF-13 | RF-13 |
-| RF-14 | RF-14 |
-| RF-15 | RF-15 |
 | RF-16 | RF-16 |
 | RF-17 | RF-17 |
-| RF-18 a RF-23 | RF-18 |
-| RF-24 | RF-24 |
-| RF-25 | RF-25 |
-| RF-26, RF-27, RF-31, RF-32 | RF-26 |
-| RF-28, RF-29 | RF-28 |
-| RF-30 | RF-30 |
-| RF-33, RF-34 | RF-33 |
-| RF-35, RF-36 | RF-35 |
-| RF-37 | RF-37 |
+| RF-18 a RF-24 | RF-18 |
+| RF-25 a RF-27, RF-31, RF-32 | RF-25 |
+| RF-28 a RF-30, RF-33 a RF-37, RF-40, RF-75 | RF-28 |
 | RF-38, RF-39, RF-45, RF-46 | RF-38 |
-| RF-40, RF-75 | RF-40 |
-| RF-41 a RF-44 | RF-41 |
-| RF-47 a RF-49 | RF-47 |
-| RF-50 | RF-50 |
-| RF-51, RF-53 a RF-55, RF-59 | RF-51 |
-| RF-52, RF-57, RF-58, RF-76 | RF-52 |
-| RF-56 | RF-56 |
-| RF-60, RF-61 | RF-60 |
-| RF-62, RF-63 | RF-62 |
-| RF-64 | RF-64 |
-| RF-65, RF-66 | RF-65 |
-| RF-68 | RF-67 |
-| RF-69 | RF-69 |
-| RF-70 | RF-70 |
-| RF-71, RF-72 | RF-71 |
-| RF-77 | RF-77 |
-| RF-78 | RF-78 |
-| RF-79 | RF-79 |
-| RF-80 | RF-80 |
+| RF-41 a RF-44, RF-47 a RF-50 | RF-41 |
+| RF-51 a RF-64, RF-76 | RF-51 |
+| RF-65 a RF-70 | RF-65 |
+| RF-71, RF-72, RF-74 | RF-71 |
+| RF-77 a RF-80 | RF-77 |
 
-## 7. Requisitos não funcionais
+## 6. Requisitos não funcionais
 
-| ID | Categoria | Requisito verificável |
+| ID | Categoria | Critério |
 |---|---|---|
-| RNF-01 | Usabilidade | Operações principais devem ter controles identificáveis; erros de validação, carregamento e persistência devem ser compreensíveis e não revelar detalhes sensíveis. |
-| RNF-02 | Responsividade | A aplicação deve funcionar a partir de 360 px de largura sem perda de funcionalidades essenciais. |
-| RNF-03 | Desempenho | Meta inicial de até 3 s para páginas principais em condições de teste documentadas. |
-| RNF-04 | Segurança | Usuário não autenticado não consulta informação privada. |
-| RNF-05 | Segurança e privacidade | Operações são autorizadas no servidor/banco; jogador não acessa fichas, imagens ou dados privados de terceiros. |
-| RNF-07 | Segurança | Credenciais, chaves administrativas e segredos não são incluídos em código público nem enviados ao cliente; upload valida formato, tamanho e autorização. |
-| RNF-08 | Integridade | Dados são validados antes da persistência, inclusive quando operações chegam diretamente aos serviços. |
-| RNF-09 | Confiabilidade | Dados confirmados como salvos permanecem disponíveis após nova sessão e recarregamento. |
-| RNF-10 | Manutenibilidade | Separar responsabilidades de interface, regras, validação e acesso a dados; usar TypeScript com verificação estrita e centralizar fórmulas. |
-| RNF-13 | Compatibilidade | Funcionar nas versões recentes dos principais navegadores modernos. |
+| RNF-01 | Usabilidade | Operações principais têm controles identificáveis; falhas de validação, carregamento e persistência são compreensíveis e não expõem detalhes sensíveis. |
+| RNF-02 | Responsividade e compatibilidade | Funciona a partir de 360 px sem perda de funções essenciais e nas versões recentes dos principais navegadores modernos. |
+| RNF-03 | Desempenho | Meta inicial de até 3 s para páginas principais, em condições de teste documentadas. |
+| RNF-04 | Segurança | Autenticação segura; credenciais, chaves e segredos não são expostos no código público ou ao cliente. |
+| RNF-05 | Privacidade e autorização | Operações são autorizadas no servidor/banco; jogador não acessa dados de terceiros sem autorização. |
+| RNF-08 | Integridade e uploads | Dados são validados antes da persistência; uploads validam formato, tamanho e autorização. |
+| RNF-09 | Confiabilidade e recuperabilidade | Dados confirmados permanecem disponíveis após nova sessão/recarregamento; há procedimento de backup e restauração. |
+| RNF-10 | Manutenibilidade e extensibilidade | Separar interface, domínio, validação e persistência; usar TypeScript estrito e centralizar regras/fórmulas para evoluir conteúdo sem reconstrução integral. |
 | RNF-14 | Acessibilidade | Identificação adequada, contraste legível, foco visível e navegação por teclado. |
-| RNF-15 | Identidade visual | Interface consistente com diretrizes documentadas em [Design e interface](docs/design-e-interface.md). |
-| RNF-16 | Versionamento e portabilidade | Versionar código, documentos e migrations; documentar ambiente de desenvolvimento reproduzível. |
-| RNF-17 | Testabilidade | Fórmulas documentadas, validações e operações críticas de autorização possuem testes automatizados. |
-| RNF-18 | Recuperabilidade | Existir procedimento documentado para exportação, backup e restauração. |
-| RNF-19 | Extensibilidade | Adicionar conteúdo ou modificar regras sem reconstruir integralmente a aplicação. |
+| RNF-15 | Identidade visual | Interface consistente com as diretrizes em [Design e interface](docs/design-e-interface.md). |
+| RNF-16 | Versionamento, rastreabilidade e portabilidade | Versionar código/documentos/migrations e relacionar requisitos, regras, tarefas e testes por IDs; documentar ambiente reproduzível. |
+| RNF-17 | Testabilidade | Regras documentadas, validações e operações críticas de autorização possuem testes automatizados. |
 | RNF-20 | Implantação | Produção utiliza HTTPS. |
-| RNF-21 | Rastreabilidade | Requisitos, regras, tarefas e testes mantêm referências identificáveis entre si. |
 
-### Correspondência dos requisitos não funcionais
+Correspondência dos antigos RNF: RNF-01/22→01; 02/13→02; 03→03; 04/07→04; 05/06→05; 08/23→08; 09/18→09; 10/11/12/19→10; 14→14; 15→15; 16/21/24→16; 17→17; 20→20.
 
-| Anteriores | Consolidados em |
-|---|---|
-| RNF-01, RNF-22 | RNF-01 |
-| RNF-02 | RNF-02 |
-| RNF-03 | RNF-03 |
-| RNF-04 | RNF-04 |
-| RNF-05, RNF-06 | RNF-05 |
-| RNF-07, RNF-23 | RNF-07 |
-| RNF-08 | RNF-08 |
-| RNF-09 | RNF-09 |
-| RNF-10, RNF-11, RNF-12 | RNF-10 |
-| RNF-13 | RNF-13 |
-| RNF-14 | RNF-14 |
-| RNF-15 | RNF-15 |
-| RNF-16, RNF-24 | RNF-16 |
-| RNF-17 | RNF-17 |
-| RNF-18 | RNF-18 |
-| RNF-19 | RNF-19 |
-| RNF-20 | RNF-20 |
-| RNF-21 | RNF-21 |
+## 7. Regras de negócio e permissões
 
-## 8. Regras de negócio
-
-Regras de negócio governam a aplicação. Mecânicas, valores, fórmulas e catálogos do Sistema das Crônicas têm fonte única em [Regras do RPG](docs/regras-do-rpg.md); não são reproduzidos aqui.
+### Regras
 
 | ID | Regra consolidada |
 |---|---|
-| RN-01 | Somente usuário autenticado acessa informação privada. |
-| RN-02 | A aplicação distingue mestre e jogador. |
+| RN-01 | Somente usuários autenticados acessam informações privadas. |
+| RN-02 | A aplicação distingue mestre e jogador; jogador não eleva as próprias permissões (antigo RN-09). |
 | RN-03 | Jogador acessa somente personagens vinculados à própria conta. |
 | RN-04 | Mestre administra personagens sob sua responsabilidade. |
 | RN-05 | NPC é privado por padrão. |
-| RN-06 | Criação, exclusão e vinculação são operações do mestre. |
-| RN-07 | Campos estruturais são alterados pelo mestre; exceções dependem da matriz de permissões aprovada. |
-| RN-08 | Cada operação exige autorização explícita aplicável ao papel e ao vínculo. |
-| RN-09 | Usuário não pode elevar as próprias permissões administrativas. |
-| RN-10 | Anotações privadas do mestre não podem ser disponibilizadas ao jogador, inclusive em respostas de serviços. |
-| RN-11 | Ficha completa segue regras do RPG documentadas e aplicáveis. |
-| RN-18 | Rascunho pode conter informações incompletas. |
-| RN-19 | Ficha completa só é concluída após validações obrigatórias aplicáveis. |
-| RN-20 | Regra incompleta ou contraditória não é resolvida arbitrariamente. |
-| RN-21 | Características derivadas usam fórmulas documentadas na fonte do RPG e não são editadas diretamente em ficha completa. |
-| RN-22 | Alteração em dado de origem atualiza características dependentes, quando fórmula aplicável estiver definida. |
-| RN-23 | Valor atual de PV, PE ou PM fica entre zero e seu máximo conforme regra documentada. |
-| RN-24 | Estado de Moral deriva da relação entre valores atual e máximo conforme regra documentada. |
-| RN-26 | Modificador temporário não altera permanentemente característica natural. |
-| RN-27 | Intensidade de condição progressiva respeita limites documentados no RPG. |
-| RN-28 | Aplicação não automatiza efeitos de combate, condições ou habilidades fora do escopo aprovado do MVP. |
-| RN-29 | Características de equipamento seguem o catálogo documentado. |
-| RN-30 | Quantidades de itens e valores monetários não podem ser negativos. |
-| RN-36 | Durabilidade atual não pode superar durabilidade máxima documentada. |
-| RN-37 | Equipamento personalizado não altera automaticamente catálogo padrão. |
-| RN-38 | Duplicação cria ficha independente da original. |
-| RN-39 | Exclusão requer confirmação do mestre. |
-| RN-40 | Arquivamento preserva ficha e a separa das fichas ativas. |
-| RN-41 | Informação privada não é exposta em registros públicos, erros ou arquivos do repositório. |
+| RN-06 | Criar, excluir e vincular personagens são operações do mestre. |
+| RN-07 | Campos estruturais são alterados pelo mestre; exceções dependem da matriz aprovada (antigo RN-08). |
+| RN-10 | Anotações privadas do mestre não são disponibilizadas ao jogador, inclusive em respostas de serviços. |
+| RN-11 | Fichas completas seguem regras oficiais documentadas; regras incompletas não são inferidas (antigos RN-12 a RN-17 e RN-20). |
+| RN-18 | Rascunho pode ser incompleto; ficha completa só é concluída após validações obrigatórias (antigo RN-19). |
+| RN-21 | Características derivadas usam fórmulas oficiais e atualizam quando suas origens mudam; não são editadas diretamente em ficha completa (antigo RN-22). |
+| RN-23 | Valores atuais de PV/PE/PM respeitam limites; estado de Moral segue a regra documentada; condições e durabilidade respeitam limites; itens/valores não são negativos; modificadores não alteram permanentemente valores naturais (antigos RN-23/24/26/27/30/36; limites mecânicos na fonte RPG). |
+| RN-28 | Não automatizar efeitos de combate fora do escopo. |
+| RN-29 | Equipamentos seguem catálogo; itens personalizados não alteram catálogo padrão (antigo RN-37). |
+| RN-38 | Duplicação cria ficha independente. |
+| RN-39 | Exclusão exige confirmação. |
+| RN-40 | Arquivamento preserva a ficha e a separa das ativas. |
+| RN-41 | Dados privados não são expostos em logs, erros ou arquivos públicos. |
 
-### Correspondência das regras de negócio
+Mecânicas, valores, fórmulas, conversão monetária, catálogos e distinções próprias do RPG são mantidos exclusivamente em [`docs/regras-do-rpg.md`](docs/regras-do-rpg.md), sem reprodução aqui. RN-31 a RN-35, RN-25 e as regras de criação transferem-se para essa fonte; RN-42 a RN-44 são diretrizes/govenança em `AGENTS.md` e na governança do documento do RPG, não regras funcionais.
 
-| IDs anteriores | Destino nesta estrutura |
-|---|---|
-| RN-01 a RN-11 | Permanecem com o mesmo ID. |
-| RN-12 a RN-17 | Regras de criação remetidas à fonte autoral em [Regras do RPG](docs/regras-do-rpg.md); RN-11 governa a obrigação da aplicação de aplicar regras documentadas. |
-| RN-18 a RN-24 | Permanecem com o mesmo ID. |
-| RN-25 | Distinção entre princípios éticos e PM remetida a [Regras do RPG](docs/regras-do-rpg.md). |
-| RN-26 a RN-30 | Permanecem com o mesmo ID. |
-| RN-31 a RN-35 | Conversão e patrimônio inicial remetidos a [Regras do RPG](docs/regras-do-rpg.md). |
-| RN-36 a RN-41 | Permanecem com o mesmo ID. |
-| RN-42 a RN-44 | Governança e proibição de importar mecânicas ficam em [Regras do RPG](docs/regras-do-rpg.md) e [AGENTS.md](AGENTS.md), não como regras funcionais da aplicação. |
+### Matriz de permissões
 
-Os IDs não listados como regra consolidada deixam de ser IDs RN ativos e não serão reutilizados.
+Esta é a referência central. **A matriz abaixo ainda é proposta integralmente**, não uma aprovação; até aprovação, não conceder permissões ao jogador por inferência. Todo acesso de jogador se limita a personagens vinculados à sua conta.
 
-## 9. Matriz de permissões
-
-Esta matriz é a referência única de autorização. **Toda a matriz é proposta e depende de aprovação**; até lá, não conceder acesso ao jogador por inferência. Todos os acessos do jogador limitam-se às fichas vinculadas à própria conta.
-
-| Informação/operação | Mestre | Jogador |
+| Operação/informação | Mestre | Jogador |
 |---|---|---|
-| Criar, excluir, duplicar, arquivar/restaurar e vincular/desvincular fichas | Permitido | Proibido |
+| Criar, excluir, duplicar, arquivar/restaurar, vincular/desvincular fichas | Permitido | Proibido |
 | Consultar fichas de outros jogadores e gerenciar usuários | Permitido | Proibido |
-| Nome e idade | Permitido | Somente leitura (proposta) |
-| Retrato e informações narrativas | Permitido | Permitido (proposta) |
-| Atributos, perícias, etnia, origem, perfil, talentos, habilidades e nível | Permitido | Somente leitura (proposta) |
-| Consultar características derivadas | Permitido | Permitido (proposta) |
-| PV, PE e PM atuais; inventário, moedas, durabilidade e condições | Permitido | Permitido (proposta) |
-| Anotações pessoais | Permitido | Permitido (proposta) |
+| Nome e idade | Permitido | Somente leitura |
+| Retrato e conteúdo narrativo | Permitido | Permitido |
+| Atributos, perícias, opções mecânicas, habilidades e nível | Permitido | Somente leitura |
+| Consultar derivados; atualizar PV/PE/PM; inventário, moedas, durabilidade e condições | Permitido | Permitido |
+| Anotações pessoais | Permitido | Permitido |
 | Anotações privadas do mestre e NPCs privados | Permitido | Sem acesso |
-| Ajustes autorizados em fichas | Permitido | Conforme autorização explicitamente aprovada |
+| Ajustes estruturais | Permitido conforme regras/autorização | Somente se explicitamente autorizado |
 
-Detalhamento da proposta (convites, vínculo único, revogação, modelos de ficha, estados e autosave) fica centralizado em [Decisões pendentes](docs/planejamento.md#decisoes-pendentes).
+### Decisões funcionais pendentes
 
-## 10. Tecnologias
+- **DP-01/11:** sem cadastro público; convite de jogador por e-mail pelo mestre e definição de senha pelo convidado.
+- **DP-02/13:** aprovar matriz e permissões exatas dos jogadores; negação por padrão até aprovação.
+- **DP-12:** aprovar um mestre inicial, múltiplos personagens por jogador, vínculo de PJ com uma conta por vez e revogação sem exclusão.
+- **DP-03/14:** aprovar ficha completa para PJ e modelo simplificado exclusivo para NPC, inclusive campos livres e derivados manuais; não altera regras do RPG.
+- **DP-15:** aprovar estados administrativos rascunho/ativo/arquivado e transições; morte não altera estado automaticamente.
+- **DP-04/16:** aprovar preservação de PV/PE/PM atuais ao mudar máximos (`min(valorAtualAnterior, valorMaximoNovo)`), sem recuperação automática quando o máximo aumenta; DP-16 é referência histórica consolidada em DP-04.
+- **DP-17:** aprovar salvamento manual de rascunhos e autosave de alterações válidas de recursos, condições e inventário em fichas concluídas; mostrar sucesso somente após confirmação do serviço.
+- **DP-19/20:** definir efeitos/retensão da exclusão e campos copiados na duplicação.
+- **DP-18:** dar destino explícito às antigas propostas RF-P01 a RF-P08; elas não são requisitos formais e estão representadas nos itens pendentes acima.
 
-Stack prevista, ainda não configurada: Next.js, React, TypeScript, Tailwind CSS, Supabase, PostgreSQL, Vitest, Playwright, GitHub Actions e Vercel. Tecnologias adicionais citadas, sem adoção confirmada: shadcn/ui, Lucide, Zod, ESLint e Prettier. Seleção final e versões dependem de aprovação; detalhes técnicos em [Arquitetura](docs/arquitetura.md).
+DP-05 registra regras mecânicas pendentes em [`docs/regras-do-rpg.md`](docs/regras-do-rpg.md). DP-06, DP-07, DP-09, DP-10, DP-21 e DP-22 estão em [`docs/arquitetura.md`](docs/arquitetura.md); DP-08 (identidade visual) está em [`docs/design-e-interface.md`](docs/design-e-interface.md). DP-18 acompanha a disposição das propostas RF-P antigas, agora agrupadas nas decisões acima.
 
-## 11. Roadmap
+## 8. Tecnologias
 
-1. Documentação e planejamento.
+Stack prevista, ainda não configurada: Next.js, React, TypeScript, Tailwind CSS, Supabase, PostgreSQL, Vitest, Playwright, GitHub Actions e Vercel. shadcn/ui, Lucide, Zod, ESLint e Prettier foram citados como opções, sem adoção confirmada. Detalhes/decisões técnicas em [Arquitetura](docs/arquitetura.md).
+
+## 9. Roadmap
+
+1. Documentação, arquitetura e design.
 2. Infraestrutura.
-3. Autenticação e persistência.
+3. Autenticação e permissões.
 4. Gerenciamento de fichas.
-5. Interfaces do mestre e jogador.
+5. Interfaces.
 6. Testes e publicação.
 
-Sequência, dependências e status operacional em [Planejamento](docs/planejamento.md) e [Backlog](docs/backlog.md). Sem datas ou compromisso de entrega aprovados.
+GitHub Issues será usado para detalhar tarefas, critérios de aceitação e acompanhamento. O [backlog candidato](docs/backlog.md) permanece temporariamente até suas atividades serem transferidas para Issues.
 
-## 12. Documentação complementar
+## 10. Documentação complementar
 
-- [Regras do RPG](docs/regras-do-rpg.md) — mecânicas, fórmulas e catálogos autorais.
-- [Casos de uso](docs/casos-de-uso.md) — fluxos e rastreabilidade.
-- [Arquitetura](docs/arquitetura.md) — estrutura e decisões técnicas.
-- [Modelagem de dados](docs/modelagem-de-dados.md) — entidades e persistência.
-- [Design e interface](docs/design-e-interface.md) — identidade e experiência.
-- [Planejamento](docs/planejamento.md) — etapas, riscos e registro único de decisões pendentes.
-- [Backlog](docs/backlog.md) — atividades candidatas e dependências.
-- [Plano de testes](docs/plano-de-testes.md) — estratégia e validação.
-- [Implantação](docs/implantacao.md) — ambientes e publicação.
-- [AGENTS.md](AGENTS.md) — diretrizes permanentes de desenvolvimento.
-- [CHANGELOG.md](CHANGELOG.md) — histórico documental.
+- [Regras do RPG](docs/regras-do-rpg.md): referência autoral de regras e mecânicas.
+- [Arquitetura](docs/arquitetura.md): stack, estrutura, dados, segurança, testes e implantação.
+- [Design e interface](docs/design-e-interface.md): visual, telas, navegação e fluxos essenciais.
+- [AGENTS.md](AGENTS.md): instruções de desenvolvimento.
+- [CHANGELOG.md](CHANGELOG.md): histórico.
 
-## 13. Instalação e execução
+## 11. Instalação e execução
 
-**Ainda não disponíveis:** a aplicação e a infraestrutura não foram implementadas/configuradas. Não há comandos de instalação ou execução validados. Nenhuma credencial real deve ser registrada no repositório.
-
-## 14. Autoria
-
-Crônicas de Erberus e o Sistema das Crônicas são projetos autorais. A publicação do repositório não concede automaticamente direitos de reprodução, distribuição ou exploração comercial dos conteúdos. Licenciamento de código e conteúdo deverá ser definido pelo responsável pelo projeto.
+A aplicação ainda não foi implementada nem configurada. Não existem comandos validados de instalação ou execução; serão documentados após a etapa de infraestrutura. Não incluir credenciais reais no repositório.

@@ -1,24 +1,16 @@
-# Backlog candidato
+# Backlog candidato temporário
 
-## Uso
+Estas atividades ainda não têm referência de transferência para GitHub Issues. Preserve este arquivo até que sejam convertidas em Issues; depois, Issues/Projects serão a fonte operacional e este backlog poderá ser removido. Nada nesta lista autoriza implementação antes das decisões/requisitos pertinentes.
 
-Este documento fornece candidatos iniciais para GitHub Issues, não substitui Issues/Projects após sua criação. Requisitos e prioridades aprovados têm fonte no [`README.md`](../README.md); decisões pendentes têm registro único em [`planejamento.md`](planejamento.md#decisoes-pendentes). Itens não são autorização de implementação.
-
-## Entregas candidatas e dependências
-
-| Incremento | Atividades candidatas | Dependências principais |
+| Incremento | Atividades candidatas não transferidas | Dependências |
 |---|---|---|
-| 1. Documentação e planejamento | Aprovar requisitos consolidados, matriz de permissões, casos de uso e decisões pendentes. | Responsável pelo projeto; decisões do planejamento. |
-| 2. Infraestrutura | Inicializar aplicação e ambientes; documentar configuração reprodutível. | Aprovação da stack e ambiente; não requer catálogo de habilidades. |
-| 3. Autenticação e persistência | Fluxos de sessão/invite conforme decisão; modelo de contas, vínculos e políticas de acesso. | DP-01/02/10/11/12/13/17. |
-| 4. Gerenciamento de fichas | CRUD autorizado, rascunho/conclusão, modelos e campos; implementar apenas cálculos documentados. | DP-03/14/15/19; duplicação também depende de DP-20; regras específicas somente para validações/calculadoras dependentes. |
-| 5. Interfaces do mestre e jogador | Bibliotecas, consulta, edição autorizada e feedback de salvamento. | Matriz aprovada e casos de uso revisados; DP-06/08/17 onde aplicável. |
-| 6. Testes e publicação | Cobertura de requisitos críticos, segurança, recuperação e publicação. | Plano de testes; DP-07/09; critérios de aceite aprovados. |
+| 1. Documentação, arquitetura e design | Revisar/aprovar requisitos e permissões; validar fluxos essenciais; fechar decisões técnicas/visuais aplicáveis. | Aprovação do responsável; pendências em README, `arquitetura.md` e `design-e-interface.md`. |
+| 2. Infraestrutura | Inicializar aplicação e ferramentas, configurar ambientes e documentar execução reproduzível. | Stack e limites de ambiente aprovados em `arquitetura.md`. |
+| 3. Autenticação e permissões | Implementar sessão e gerenciamento de acesso; aplicar isolamento e políticas autorizadas. | Convites, papéis, vínculos e matriz aprovados no README; autorização técnica definida em `arquitetura.md`. |
+| 4. Gerenciamento de fichas | Fichas completas, rascunhos, validações, vínculo, NPCs, recursos, dados narrativos e inventário. | Fluxos do `design-e-interface.md`; regras oficiais disponíveis para funções que as utilizem. |
+| 5. Interfaces | Áreas do mestre e jogador, navegação e estados de gravação/erro. | Permissões e fluxos aprovados; decisões de identidade visual. |
+| 6. Testes e publicação | Testes críticos, validação de privacidade, backup e publicação. | Estratégia de testes/ambientes definida em `arquitetura.md`; critérios de aceite nas Issues. |
 
-## Critérios para Issues
+## Escopo futuro
 
-Cada Issue deve citar IDs RF/RNF/RN e UC pertinentes, resultado observável, prioridade, dependências e critérios de aceite. Manter a terminologia dos IDs consolidados; consultar as tabelas de correspondência no README e em casos de uso para Issues históricas.
-
-## Fora do escopo / futuro
-
-VTT, mapas interativos, combate automatizado, rolagens/iniciativa, comunicação, compêndio público, marketplace, geração de imagens, sync contínuo com Obsidian, progressão automatizada e múltiplas campanhas não entram no MVP. RF-77 a RF-80 permanecem explicitamente futuros/desejáveis. Mecânicas e catálogos pendentes em [`regras-do-rpg.md`](regras-do-rpg.md) não devem ser inventados nem tratados como backlog de software até estarem definidos.
+RF-77 agrupa exportação, histórico, progressão automatizada após definição de regras e múltiplas campanhas como desejáveis/futuras. VTT, mapas interativos, automação de combate, comunicação, compêndio público, marketplace, geração de imagens e operação integral offline permanecem fora do escopo inicial, conforme README.

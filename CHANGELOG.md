@@ -14,3 +14,4 @@ Alterações relevantes do projeto serão registradas aqui. Formato e política 
 - Inicializado Next.js App Router com TypeScript estrito, Tailwind CSS, ESLint, clientes Supabase preparados e telas demonstrativas sem autenticação ou dados reais.
 - Incremento 02: autenticação por senha, recuperação/logout, renovação SSR de sessão por Proxy, proteção de rotas por perfil e migration inicial RLS de `profiles`; inclusão do procedimento de primeiro mestre.
 - Incremento 03: migrations de fichas e RLS, salvamento transacional, gerenciamento de personagens/NPCs, editor manual de ficha e testes unitários e de integração com opt-in.
+- Registrado em `docs/regras-do-rpg.md` o guia de criação de personagem fornecido pelo responsável, sem alterar a abordagem manual do aplicativo.

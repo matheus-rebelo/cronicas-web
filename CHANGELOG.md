@@ -12,3 +12,4 @@ Alterações relevantes do projeto serão registradas aqui. Formato e política 
 - Refatorados requisitos e casos de uso para reduzir duplicação, com tabelas de correspondência de identificadores e decisões pendentes centralizadas no planejamento.
 - Simplificada a documentação: especificação e regras de negócio consolidadas no README; arquitetura e fluxos essenciais agrupados nos documentos técnicos; mantido o backlog candidato até transferência para GitHub Issues.
 - Inicializado Next.js App Router com TypeScript estrito, Tailwind CSS, ESLint, clientes Supabase preparados e telas demonstrativas sem autenticação ou dados reais.
+- Incremento 02: autenticação por senha, recuperação/logout, renovação SSR de sessão por Proxy, proteção de rotas por perfil e migration inicial RLS de `profiles`; inclusão do procedimento de primeiro mestre.

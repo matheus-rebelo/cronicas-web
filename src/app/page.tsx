@@ -1,11 +1,14 @@
 import Link from "next/link";
-import { PreviewNotice } from "@/components/layout/preview-notice";
+import { redirect } from "next/navigation";
 import { SectionCard } from "@/components/ui/section-card";
+import { dashboardForRole, getCurrentProfile } from "@/lib/auth/profile";
 
-export default function HomePage() {
+export default async function HomePage() {
+  const profile = await getCurrentProfile();
+  if (profile) redirect(dashboardForRole(profile.role));
+
   return (
     <>
-      <PreviewNotice />
       <main className="mx-auto flex min-h-[calc(100vh-37px)] max-w-6xl flex-col px-5 py-8 sm:px-8 lg:px-12">
         <header className="flex items-center justify-between border-b border-[var(--border)] pb-5">
           <Link href="/" className="text-sm font-semibold tracking-wide">

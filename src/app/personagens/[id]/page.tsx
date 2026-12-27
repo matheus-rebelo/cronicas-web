@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { AppFrame } from "@/components/layout/app-frame";
 import { SheetSection } from "@/components/ficha/sheet-section";
+import { requireProfile } from "@/lib/auth/profile";
 
 const navigation = [
   { href: "/mestre", label: "Área do mestre" },
@@ -8,6 +10,11 @@ const navigation = [
 ];
 
 export default async function CharacterPage({ params }: { params: Promise<{ id: string }> }) {
+  const profile = await requireProfile();
+  // The characters table is not part of this migration yet. Until ownership can
+  // be checked in RLS, player access to an arbitrary character id is denied.
+  if (profile.role !== "mestre") notFound();
+
   const { id } = await params;
 
   return (

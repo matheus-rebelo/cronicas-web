@@ -2,7 +2,7 @@
 
 > Aplicação web privada para gerenciamento de fichas de personagens do Sistema das Crônicas.
 
-**Versão:** 0.1.0 · **Status:** implementação inicial · **Metodologia:** desenvolvimento incremental
+**Versão:** 0.1.0 · **Status:** implementação em andamento · **Metodologia:** desenvolvimento incremental
 
 ## 1. Apresentação
 
@@ -158,7 +158,7 @@ GitHub Issues será usado para detalhar tarefas, critérios de aceitação e aco
 
 ## 11. Instalação e execução
 
-A aplicação inicial usa Node.js 20.9 ou superior e npm. Na raiz do repositório:
+A aplicação requer Node.js 20.9 ou superior e npm. Na raiz do repositório:
 
 ```powershell
 npm.cmd install
@@ -168,4 +168,27 @@ npm.cmd run dev
 
 Para produção local, use `npm.cmd run build` e `npm.cmd start`. Verificações disponíveis: `npm.cmd run typecheck` e `npm.cmd run lint`.
 
-O `.env.local` deve conter `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, obtidas no projeto Supabase autorizado. Não coloque valores reais no `.env.example` nem versione `.env.local`. Sem essas variáveis, a interface continua navegável, mas as funções Supabase não podem ser chamadas. Login, persistência e proteção de rotas ainda não estão implementados.
+O `.env.local` deve conter `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, obtidas no projeto Supabase autorizado. `NEXT_PUBLIC_SITE_URL` deve apontar para a origem local/de produção para que links de recuperação sejam corretos (em desenvolvimento, o padrão é `http://localhost:3000`). Não coloque valores reais no `.env.example` nem versione `.env.local`. Não é necessária chave `service_role` na aplicação.
+
+### Configuração do Supabase
+
+1. No Supabase SQL Editor, aplique `supabase/migrations/20261227150000_create_profiles.sql` (ou use o fluxo de migrations já adotado pelo projeto). A migration cria `profiles`, RLS e um trigger que cadastra novos usuários como `jogador`.
+2. Em Authentication, habilite e-mail/senha e desabilite cadastro público. Adicione `http://localhost:3000/auth/callback` e a URL de produção correspondente à lista de Redirect URLs permitidos.
+3. Depois de aplicar a migration, convide a conta inicial pela administração do Supabase Auth. O trigger cria seu perfil como jogador.
+4. Para promover a primeira conta, substitua o texto de exemplo pelo e-mail exato no SQL Editor e execute como administrador. Confirme que retorna exatamente uma linha antes de prosseguir:
+
+   ```sql
+   update public.profiles as p
+   set role = 'mestre'
+   from auth.users as u
+   where p.id = u.id
+     and lower(u.email) = lower('COLOQUE_O_EMAIL_DO_MESTRE')
+     and not exists (
+       select 1 from public.profiles where role = 'mestre'
+     )
+   returning p.id, p.role;
+   ```
+
+   Perfis não têm permissão de escrita para usuários autenticados; a mudança de papel não pode ser feita pelo próprio jogador.
+
+Sem a migration aplicada ou um perfil válido, o acesso às áreas privadas é negado. `npm.cmd run dev` inicia a aplicação; login, recuperação de senha e logout usam Supabase Auth. As rotas de mestre/jogador verificam sessão e papel no servidor. O conteúdo das fichas ainda não está conectado ao banco.

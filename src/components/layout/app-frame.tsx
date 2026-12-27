@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PreviewNotice } from "@/components/layout/preview-notice";
+import { signOutAction } from "@/app/auth/actions";
 
 type NavigationItem = {
   href: string;
@@ -37,9 +38,11 @@ export function AppFrame({ title, description, navigation = [{ href: "/", label:
               </Link>
             ))}
           </nav>
-          <Link href="/login" className="mt-7 inline-block text-sm text-[var(--accent)] hover:text-amber-200">
-            Ir para login
-          </Link>
+          <form action={signOutAction} className="mt-7">
+            <button type="submit" className="text-sm text-[var(--accent)] hover:text-amber-200">
+              Encerrar sessão
+            </button>
+          </form>
         </aside>
 
         <main className="px-5 py-8 sm:px-8 lg:px-12">

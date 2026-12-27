@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { AppFrame } from "@/components/layout/app-frame";
 import { SectionCard } from "@/components/ui/section-card";
+import { requireRole } from "@/lib/auth/profile";
 
 const navigation = [
   { href: "/mestre", label: "Painel" },
@@ -9,7 +10,9 @@ const navigation = [
   { href: "/mestre/npcs", label: "NPCs" },
 ];
 
-export default function MasterDashboardPage() {
+export default async function MasterDashboardPage() {
+  await requireRole("mestre");
+
   return (
     <AppFrame title="Painel do mestre" description="Uma visão inicial das áreas de administração. Esta prévia não carrega nem protege dados." navigation={navigation}>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">

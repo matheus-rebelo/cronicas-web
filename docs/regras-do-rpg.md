@@ -1,4 +1,4 @@
-# 12. Regras do RPG
+# Regras do RPG
 
 ## Objetivo
 

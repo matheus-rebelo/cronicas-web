@@ -1,4 +1,4 @@
-# 6. Modelagem de dados
+# Modelagem de dados
 
 ## Objetivo
 

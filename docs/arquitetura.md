@@ -1,4 +1,4 @@
-# 5. Arquitetura
+# Arquitetura
 
 ## Objetivo
 
@@ -11,7 +11,7 @@ Next.js, React, TypeScript e Tailwind CSS para a aplicação; Supabase e Postgre
 ## Princípios
 
 - Separar apresentação, autorização, regras de domínio e persistência.
-- Centralizar regras e fórmulas do RPG na fonte definida em `12-regras-do-rpg.md`; evitar duplicação.
+- Centralizar regras e fórmulas do RPG na fonte definida em [`regras-do-rpg.md`](regras-do-rpg.md); evitar duplicação.
 - Aplicar autorização no servidor e isolamento de dados por usuário/escopo autorizado.
 - Não expor segredos no cliente, repositório ou logs.
 

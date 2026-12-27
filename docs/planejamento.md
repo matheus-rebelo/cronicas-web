@@ -1,4 +1,4 @@
-# 8. Planejamento do projeto
+# Planejamento
 
 ## Objetivo
 

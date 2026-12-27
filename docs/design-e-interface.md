@@ -1,4 +1,4 @@
-# 7. Design e interface
+# Design e interface
 
 ## Objetivo
 

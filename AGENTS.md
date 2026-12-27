@@ -4,7 +4,7 @@ Estas instruções aplicam-se a todo trabalho neste repositório.
 
 ## Antes de trabalhar
 
-- Consulte o `README.md` e os documentos pertinentes em `docs/` antes de implementar ou alterar funcionalidades.
+- Consulte o `README.md` (especificação principal) e os documentos complementares pertinentes em `docs/` antes de implementar ou alterar funcionalidades.
 - Verifique o estado atual do repositório e leia os arquivos existentes antes de modificá-los.
 - Respeite o escopo e os critérios de aceite da tarefa. Não amplie o escopo por iniciativa própria.
 - Se uma decisão necessária estiver pendente ou ambígua, registre a lacuna e peça esclarecimento; não apresente suposições como decisões aprovadas.
@@ -12,7 +12,7 @@ Estas instruções aplicam-se a todo trabalho neste repositório.
 ## Regras do sistema de RPG
 
 - Não invente, deduza, altere ou complete mecânicas, termos, valores ou fórmulas do Sistema das Crônicas.
-- A fonte central para regras e fórmulas deverá ser `docs/12-regras-do-rpg.md`, após validação pelo responsável pelo sistema. Até lá, os itens são pendentes.
+- A fonte central para regras e fórmulas deverá ser [`docs/regras-do-rpg.md`](docs/regras-do-rpg.md), após validação pelo responsável pelo sistema. Até lá, os itens são pendentes.
 - Não duplique regras em vários lugares. Implemente regras apenas quando documentadas e aprovadas; mantenha referências à fonte central.
 
 ## Qualidade, segurança e privacidade

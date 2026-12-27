@@ -1,4 +1,4 @@
-# 11. Implantação
+# Implantação
 
 ## Objetivo
 

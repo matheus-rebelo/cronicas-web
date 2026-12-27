@@ -1,4 +1,4 @@
-# 4. Casos de uso
+# Casos de uso
 
 ## Objetivo
 

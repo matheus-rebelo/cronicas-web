@@ -1,4 +1,4 @@
-# 10. Plano de testes
+# Plano de testes
 
 ## Objetivo
 

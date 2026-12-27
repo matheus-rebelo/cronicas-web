@@ -25,9 +25,9 @@ Usuário informa credenciais → sistema valida conta e papel → abre área aut
 
 ### Mestre: criar e concluir ficha
 
-Mestre abre criação → escolhe PJ/NPC e modelo disponível → preenche campos aplicáveis → pode salvar manualmente rascunho incompleto → ao concluir, sistema valida somente regras oficiais documentadas e apresenta pendências → mestre confirma → sistema só mostra conclusão após persistência confirmada.
+Mestre abre criação → escolhe PJ/NPC e modelo disponível → preenche campos manualmente → pode salvar rascunho incompleto → sistema verifica integridade/permissões, não compatibilidade mecânica → sistema confirma persistência antes de apresentar salvamento.
 
-Ficha completa é obrigatória para PJ. Ficha simplificada de NPC, entradas livres e valores derivados manuais são propostas (README, DP-03/14); não alteram nem substituem regras do RPG. Regras mecânicas ausentes bloqueiam somente validações/cálculos dependentes, não exigem abandonar o rascunho.
+Ficha completa é obrigatória para PJ. Ficha simplificada de NPC, entradas livres e valores derivados manuais são propostas (README, DP-03/14); não alteram nem substituem regras do RPG. Regras mecânicas ausentes não bloqueiam preenchimento ou persistência manual.
 
 ### Mestre: administrar fichas e vínculos
 
@@ -48,12 +48,12 @@ Alterações autorizadas de narrativa, retrato, recursos, inventário, moedas, d
 - Validação falha: manter ficha sem conclusão e identificar problema sem esconder rascunho confirmado.
 - Persistência falha: informar falha e manter claro qual estado foi confirmado anteriormente.
 - Exclusão requer confirmação; arquivar não exclui; transições administrativas não representam condições físicas, Mortalidade ou narrativa.
-- Características derivadas de ficha completa são calculadas segundo fonte oficial e não editadas diretamente.
+- Características derivadas são informadas/editadas manualmente; não há cálculo ou recálculo automático.
 - Não incluir combate automatizado, rolagem de dados, mapas ou fluxos de campanha fora do escopo do README.
 
 ## Responsividade e acessibilidade
 
-Atender ao RNF-02 (a partir de 360 px sem perda de funções essenciais), RNF-14 (teclado, foco visível, contraste e identificação adequada) e RNF-01 (controles compreensíveis e mensagens seguras). Layouts específicos e validação com usuários continuam pendentes.
+Atender ao RNF-02 (a partir de 360 px sem perda de funções essenciais), RNF-11 (teclado, foco visível, contraste e identificação adequada) e RNF-01 (controles compreensíveis e mensagens seguras). Layouts específicos e validação com usuários continuam pendentes.
 
 ## Decisões de interface pendentes
 

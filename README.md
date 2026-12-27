@@ -43,43 +43,20 @@ Os IDs mantidos são âncoras históricas. Os demais IDs antigos não serão reu
 | RF-06 | Restringir dados e operações conforme papel, vínculo e permissões. | Essencial |
 | RF-07 | Mestre criar e gerenciar fichas: editar, salvar rascunho, duplicar, arquivar/restaurar e excluir com confirmação. | Essencial; duplicação e arquivamento importantes |
 | RF-08 | Usuário consultar ficha completa à qual tenha acesso. | Essencial |
-| RF-11 | Mestre vincular e desvincular personagem de conta de jogador. | Essencial |
-| RF-13 | Validar conclusão de fichas com regras documentadas e persistir alterações; não indicar gravação como concluída antes da confirmação. | Essencial |
-| RF-16 | Pesquisar e filtrar personagens por nome e critérios disponíveis. | Importante |
-| RF-17 | Adicionar, substituir e remover retrato, respeitando validação e autorização. | Essencial |
-| RF-18 | Registrar identidade, aparência, histórico, personalidade, motivações, objetivos, crenças, princípios, origem narrativa e anotações pessoais. | Essencial |
-| RF-25 | Registrar atributos, perícias, graus, especializações e distribuições de perícias conforme regras documentadas. | Essencial |
-| RF-28 | Selecionar etnia, origem, perfil, trilhas, talentos e habilidades e associar os conteúdos correspondentes conforme regras documentadas. | Essencial |
-| RF-38 | Calcular e atualizar características derivadas documentadas, incluindo Defesa Natural e deslocamento; não editar derivados diretamente em ficha completa. | Essencial |
-| RF-41 | Exibir e atualizar PV, PE e PM; apresentar estado de Moral e gerenciar condições/modificadores conforme regras documentadas. | Essencial; modificadores importantes |
-| RF-51 | Consultar catálogo; gerenciar equipamentos, inventário, quantidades, equipamentos ativos, durabilidade, suprimentos e moedas; validar patrimônio inicial e permitir itens personalizados do mestre. | Essencial; itens personalizados importantes |
-| RF-65 | Disponibilizar área do mestre para gerenciar jogadores, fichas, biblioteca privada de NPCs e anotações privadas; ajustes somente quando autorizados. | Essencial |
-| RF-71 | Disponibilizar área do jogador para listar fichas vinculadas, consultar conteúdo e atualizar somente campos autorizados. | Essencial |
-| RF-77 | Futuramente, considerar exportação, histórico, progressão automatizada após definição das regras e múltiplas campanhas. | Desejável/futuro; não MVP |
+| RF-9 | Mestre vincular e desvincular personagem de conta de jogador. | Essencial |
+| RF-10 | Validar conclusão de fichas com regras documentadas e persistir alterações; não indicar gravação como concluída antes da confirmação. | Essencial |
+| RF-11 | Pesquisar e filtrar personagens por nome e critérios disponíveis. | Importante |
+| RF-12 | Adicionar, substituir e remover retrato, respeitando validação e autorização. | Essencial |
+| RF-13 | Registrar identidade, aparência, histórico, personalidade, motivações, objetivos, crenças, princípios, origem narrativa e anotações pessoais. | Essencial |
+| RF-14 | Registrar atributos, perícias, graus, especializações e distribuições de perícias conforme regras documentadas. | Essencial |
+| RF-15 | Selecionar etnia, origem, perfil, trilhas, talentos e habilidades e associar os conteúdos correspondentes conforme regras documentadas. | Essencial |
+| RF-16 | Calcular e atualizar características derivadas documentadas, incluindo Defesa Natural e deslocamento; não editar derivados diretamente em ficha completa. | Essencial |
+| RF-17 | Exibir e atualizar PV, PE e PM; apresentar estado de Moral e gerenciar condições/modificadores conforme regras documentadas. | Essencial; modificadores importantes |
+| RF-18 | Consultar catálogo; gerenciar equipamentos, inventário, quantidades, equipamentos ativos, durabilidade, suprimentos e moedas; validar patrimônio inicial e permitir itens personalizados do mestre. | Essencial; itens personalizados importantes |
+| RF-19 | Disponibilizar área do mestre para gerenciar jogadores, fichas, biblioteca privada de NPCs e anotações privadas; ajustes somente quando autorizados. | Essencial |
+| RF-20 | Disponibilizar área do jogador para listar fichas vinculadas, consultar conteúdo e atualizar somente campos autorizados. | Essencial |
+| RF-21 | Futuramente, considerar exportação, histórico, progressão automatizada após definição das regras e múltiplas campanhas. | Desejável/futuro; não MVP |
 
-### Correspondência dos requisitos funcionais anteriores
-
-| IDs anteriores | Consolidado em |
-|---|---|
-| RF-01, RF-02, RF-04 | RF-01 |
-| RF-03 | RF-03 |
-| RF-05 | RF-05 |
-| RF-06 | RF-06 |
-| RF-07, RF-09, RF-10, RF-12, RF-14, RF-15 | RF-07 |
-| RF-08, RF-73 | RF-08 |
-| RF-11 | RF-11 |
-| RF-13 | RF-13 |
-| RF-16 | RF-16 |
-| RF-17 | RF-17 |
-| RF-18 a RF-24 | RF-18 |
-| RF-25 a RF-27, RF-31, RF-32 | RF-25 |
-| RF-28 a RF-30, RF-33 a RF-37, RF-40, RF-75 | RF-28 |
-| RF-38, RF-39, RF-45, RF-46 | RF-38 |
-| RF-41 a RF-44, RF-47 a RF-50 | RF-41 |
-| RF-51 a RF-64, RF-76 | RF-51 |
-| RF-65 a RF-70 | RF-65 |
-| RF-71, RF-72, RF-74 | RF-71 |
-| RF-77 a RF-80 | RF-77 |
 
 ## 6. Requisitos não funcionais
 
@@ -93,13 +70,11 @@ Os IDs mantidos são âncoras históricas. Os demais IDs antigos não serão reu
 | RNF-08 | Integridade e uploads | Dados são validados antes da persistência; uploads validam formato, tamanho e autorização. |
 | RNF-09 | Confiabilidade e recuperabilidade | Dados confirmados permanecem disponíveis após nova sessão/recarregamento; há procedimento de backup e restauração. |
 | RNF-10 | Manutenibilidade e extensibilidade | Separar interface, domínio, validação e persistência; usar TypeScript estrito e centralizar regras/fórmulas para evoluir conteúdo sem reconstrução integral. |
-| RNF-14 | Acessibilidade | Identificação adequada, contraste legível, foco visível e navegação por teclado. |
-| RNF-15 | Identidade visual | Interface consistente com as diretrizes em [Design e interface](docs/design-e-interface.md). |
-| RNF-16 | Versionamento, rastreabilidade e portabilidade | Versionar código/documentos/migrations e relacionar requisitos, regras, tarefas e testes por IDs; documentar ambiente reproduzível. |
-| RNF-17 | Testabilidade | Regras documentadas, validações e operações críticas de autorização possuem testes automatizados. |
-| RNF-20 | Implantação | Produção utiliza HTTPS. |
-
-Correspondência dos antigos RNF: RNF-01/22→01; 02/13→02; 03→03; 04/07→04; 05/06→05; 08/23→08; 09/18→09; 10/11/12/19→10; 14→14; 15→15; 16/21/24→16; 17→17; 20→20.
+| RNF-11 | Acessibilidade | Identificação adequada, contraste legível, foco visível e navegação por teclado. |
+| RNF-12 | Identidade visual | Interface consistente com as diretrizes em [Design e interface](docs/design-e-interface.md). |
+| RNF-13 | Versionamento, rastreabilidade e portabilidade | Versionar código/documentos/migrations e relacionar requisitos, regras, tarefas e testes por IDs; documentar ambiente reproduzível. |
+| RNF-14 | Testabilidade | Regras documentadas, validações e operações críticas de autorização possuem testes automatizados. |
+| RNF-15 | Implantação | Produção utiliza HTTPS. |
 
 ## 7. Regras de negócio e permissões
 
@@ -116,15 +91,15 @@ Correspondência dos antigos RNF: RNF-01/22→01; 02/13→02; 03→03; 04/07→0
 | RN-07 | Campos estruturais são alterados pelo mestre; exceções dependem da matriz aprovada (antigo RN-08). |
 | RN-10 | Anotações privadas do mestre não são disponibilizadas ao jogador, inclusive em respostas de serviços. |
 | RN-11 | Fichas completas seguem regras oficiais documentadas; regras incompletas não são inferidas (antigos RN-12 a RN-17 e RN-20). |
-| RN-18 | Rascunho pode ser incompleto; ficha completa só é concluída após validações obrigatórias (antigo RN-19). |
-| RN-21 | Características derivadas usam fórmulas oficiais e atualizam quando suas origens mudam; não são editadas diretamente em ficha completa (antigo RN-22). |
-| RN-23 | Valores atuais de PV/PE/PM respeitam limites; estado de Moral segue a regra documentada; condições e durabilidade respeitam limites; itens/valores não são negativos; modificadores não alteram permanentemente valores naturais (antigos RN-23/24/26/27/30/36; limites mecânicos na fonte RPG). |
-| RN-28 | Não automatizar efeitos de combate fora do escopo. |
-| RN-29 | Equipamentos seguem catálogo; itens personalizados não alteram catálogo padrão (antigo RN-37). |
-| RN-38 | Duplicação cria ficha independente. |
-| RN-39 | Exclusão exige confirmação. |
-| RN-40 | Arquivamento preserva a ficha e a separa das ativas. |
-| RN-41 | Dados privados não são expostos em logs, erros ou arquivos públicos. |
+| RN-12 | Rascunho pode ser incompleto; ficha completa só é concluída após validações obrigatórias (antigo RN-19). |
+| RN-13 | Características derivadas usam fórmulas oficiais e atualizam quando suas origens mudam; não são editadas diretamente em ficha completa (antigo RN-22). |
+| RN-14 | Valores atuais de PV/PE/PM respeitam limites; estado de Moral segue a regra documentada; condições e durabilidade respeitam limites; itens/valores não são negativos; modificadores não alteram permanentemente valores naturais (antigos RN-23/24/26/27/30/36; limites mecânicos na fonte RPG). |
+| RN-15 | Não automatizar efeitos de combate fora do escopo. |
+| RN-16 | Equipamentos seguem catálogo; itens personalizados não alteram catálogo padrão (antigo RN-37). |
+| RN-17 | Duplicação cria ficha independente. |
+| RN-18 | Exclusão exige confirmação. |
+| RN-19 | Arquivamento preserva a ficha e a separa das ativas. |
+| RN-20 | Dados privados não são expostos em logs, erros ou arquivos públicos. |
 
 Mecânicas, valores, fórmulas, conversão monetária, catálogos e distinções próprias do RPG são mantidos exclusivamente em [`docs/regras-do-rpg.md`](docs/regras-do-rpg.md), sem reprodução aqui. RN-31 a RN-35, RN-25 e as regras de criação transferem-se para essa fonte; RN-42 a RN-44 são diretrizes/govenança em `AGENTS.md` e na governança do documento do RPG, não regras funcionais.
 

@@ -51,7 +51,7 @@ Os IDs mantidos são âncoras históricas. Os demais IDs antigos não serão reu
 | RF-14 | Registrar manualmente atributos, perícias, graus, especializações, talentos e habilidades, sem concessões ou associações automáticas. | Essencial |
 | RF-15 | Registrar etnia, origem, perfil, trilhas e demais opções; listas podem sugerir valores, sem validar compatibilidade mecânica. | Essencial |
 | RF-16 | Exibir e permitir edição manual de características derivadas, incluindo Defesa Natural e deslocamento; não calcular nem recalcular automaticamente. | Essencial |
-| RF-17 | Registrar e atualizar manualmente PV, PE, PM, Moral, condições e modificadores, sem aplicar efeitos ou limites mecânicos automaticamente. | Essencial; modificadores importantes |
+| RF-17 | Registrar e atualizar manualmente valores atuais/máximos de PV, PE e PM, Moral, condições e modificadores, sem aplicar efeitos ou limites mecânicos automaticamente. | Essencial; modificadores importantes |
 | RF-18 | Registrar manualmente equipamentos, inventário, quantidades, equipamentos ativos, durabilidade, suprimentos e moedas; listas são auxiliares, não dependências. | Essencial; itens personalizados importantes |
 | RF-19 | Disponibilizar área do mestre para gerenciar jogadores, fichas, biblioteca privada de NPCs e anotações privadas; ajustes somente quando autorizados. | Essencial |
 | RF-20 | Disponibilizar área do jogador para listar fichas vinculadas, consultar conteúdo e atualizar somente campos autorizados. | Essencial |
@@ -172,7 +172,7 @@ O `.env.local` deve conter `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PU
 
 ### Configuração do Supabase
 
-1. No Supabase SQL Editor, aplique `supabase/migrations/20261227150000_create_profiles.sql` (ou use o fluxo de migrations já adotado pelo projeto). A migration cria `profiles`, RLS e um trigger que cadastra novos usuários como `jogador`.
+1. Aplique as migrations em ordem. Se a de perfis ainda não estiver aplicada, execute `supabase/migrations/20261227150000_create_profiles.sql`; depois execute `supabase/migrations/20261227160000_characters_and_sheet_data.sql`. Podem ser aplicadas pelo SQL Editor ou pelo fluxo de migrations já adotado. A segunda cria as tabelas de ficha, RLS e a função transacional de salvamento.
 2. Em Authentication, habilite e-mail/senha e desabilite cadastro público. Adicione `http://localhost:3000/auth/callback` e a URL de produção correspondente à lista de Redirect URLs permitidos.
 3. Depois de aplicar a migration, convide a conta inicial pela administração do Supabase Auth. O trigger cria seu perfil como jogador.
 4. Para promover a primeira conta, substitua o texto de exemplo pelo e-mail exato no SQL Editor e execute como administrador. Confirme que retorna exatamente uma linha antes de prosseguir:
@@ -189,6 +189,8 @@ O `.env.local` deve conter `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PU
    returning p.id, p.role;
    ```
 
-   Perfis não têm permissão de escrita para usuários autenticados; a mudança de papel não pode ser feita pelo próprio jogador.
+    Perfis não têm permissão de escrita para usuários autenticados; a mudança de papel não pode ser feita pelo próprio jogador.
 
-Sem a migration aplicada ou um perfil válido, o acesso às áreas privadas é negado. `npm.cmd run dev` inicia a aplicação; login, recuperação de senha e logout usam Supabase Auth. As rotas de mestre/jogador verificam sessão e papel no servidor. O conteúdo das fichas ainda não está conectado ao banco.
+Sem a migration de fichas aplicada ou um perfil válido, as operações falham de forma fechada. O teste unitário roda com `npm.cmd test`. Testes de integração do Supabase ficam ignorados por padrão; para executá-los, use um projeto **isolado de teste**, contas de mestre/jogador próprias e defina `CRONICAS_ALLOW_SUPABASE_INTEGRATION_TESTS=YES_USE_DEDICATED_TEST_PROJECT`, `SUPABASE_TEST_URL`, `SUPABASE_TEST_PUBLISHABLE_KEY`, `SUPABASE_TEST_MASTER_EMAIL`, `SUPABASE_TEST_MASTER_PASSWORD`, `SUPABASE_TEST_PLAYER_EMAIL` e `SUPABASE_TEST_PLAYER_PASSWORD`. Nunca use o projeto de produção nesses testes.
+
+`npm.cmd run dev` inicia a aplicação. Login, recuperação e logout usam Supabase Auth; rotas de mestre/jogador verificam sessão e papel no servidor, e RLS protege o banco. Fichas e listas relacionadas são salvas em uma única chamada transacional. Salvamento automático e upload de retratos não fazem parte deste incremento.

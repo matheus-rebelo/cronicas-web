@@ -1,0 +1,153 @@
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+const explicitlyEnabled = process.env.CRONICAS_ALLOW_SUPABASE_INTEGRATION_TESTS === "YES_USE_DEDICATED_TEST_PROJECT";
+
+describe.skipIf(!explicitlyEnabled)("character persistence and RLS (dedicated Supabase test project)", () => {
+  let master: SupabaseClient;
+  let player: SupabaseClient;
+  let playerId = "";
+  let pjId = "";
+  let npcId = "";
+  let unlinkedPjId = "";
+
+  beforeAll(async () => {
+    const url = process.env.SUPABASE_TEST_URL;
+    const publishableKey = process.env.SUPABASE_TEST_PUBLISHABLE_KEY;
+    const masterEmail = process.env.SUPABASE_TEST_MASTER_EMAIL;
+    const masterPassword = process.env.SUPABASE_TEST_MASTER_PASSWORD;
+    const playerEmail = process.env.SUPABASE_TEST_PLAYER_EMAIL;
+    const playerPassword = process.env.SUPABASE_TEST_PLAYER_PASSWORD;
+
+    if (!url || !publishableKey || !masterEmail || !masterPassword || !playerEmail || !playerPassword) {
+      throw new Error("Dedicated Supabase test project and master/player test credentials are required.");
+    }
+
+    master = createClient(url, publishableKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    player = createClient(url, publishableKey, { auth: { persistSession: false, autoRefreshToken: false } });
+
+    const masterLogin = await master.auth.signInWithPassword({ email: masterEmail, password: masterPassword });
+    const playerLogin = await player.auth.signInWithPassword({ email: playerEmail, password: playerPassword });
+    if (masterLogin.error || playerLogin.error || !masterLogin.data.user || !playerLogin.data.user) {
+      throw new Error("Unable to sign in the dedicated integration test accounts.");
+    }
+
+    const profile = await master.from("profiles").select("id, role").eq("id", playerLogin.data.user.id).single();
+    if (profile.error || profile.data.role !== "jogador") throw new Error("The player test account must have the jogador profile.");
+    playerId = profile.data.id;
+
+    const createCharacter = async (characterType: "pj" | "npc", linkedPlayerId: string | null) => {
+      const result = await master.rpc("save_character_bundle", {
+        p_character_id: null,
+        p_character: {
+          name: `integration-${crypto.randomUUID()}`,
+          age: "manual",
+          character_type: characterType,
+          status: "rascunho",
+          player_id: linkedPlayerId,
+          mechanical_data: { attributes: { fisico: "manual" } },
+        },
+        p_player_data: { appearance: "initial test", pv: "manual", pv_max: "manual max" },
+        p_items: [],
+        p_conditions: [],
+        p_gm_notes: ["private integration note"],
+      });
+      if (result.error || typeof result.data !== "string") throw new Error("Unable to create integration fixture.");
+      return result.data;
+    };
+
+    pjId = await createCharacter("pj", playerId);
+    npcId = await createCharacter("npc", null);
+    unlinkedPjId = await createCharacter("pj", null);
+  }, 30_000);
+
+  afterAll(async () => {
+    if (!master) return;
+    for (const id of [pjId, npcId, unlinkedPjId]) {
+      if (id) await master.from("characters").delete().eq("id", id);
+    }
+    await master.auth.signOut();
+    if (player) await player.auth.signOut();
+  });
+
+  it("persists a master-created PJ and its related manual values", async () => {
+    const { data, error } = await master.from("characters").select("id, name, player_id").eq("id", pjId).single();
+    expect(error).toBeNull();
+    expect(data?.id).toBe(pjId);
+    expect(data?.player_id).toBe(playerId);
+
+    const details = await master.from("character_player_data").select("appearance, pv_current, pv_max").eq("character_id", pjId).single();
+    expect(details.data?.appearance).toBe("initial test");
+    expect(details.data?.pv_current).toBe("manual");
+    expect(details.data?.pv_max).toBe("manual max");
+  });
+
+  it("limits player queries to the linked PJ and hides NPCs and GM notes", async () => {
+    const own = await player.from("characters").select("id").eq("id", pjId);
+    const npc = await player.from("characters").select("id").eq("id", npcId);
+    const unlinked = await player.from("characters").select("id").eq("id", unlinkedPjId);
+    const notes = await player.from("gm_notes").select("content").eq("character_id", pjId);
+
+    expect(own.data?.map((row) => row.id)).toEqual([pjId]);
+    expect(npc.data).toEqual([]);
+    expect(unlinked.data).toEqual([]);
+    expect(notes.data).toEqual([]);
+  });
+
+  it("allows authorized player fields to persist but blocks direct structural edits", async () => {
+    const saved = await player.rpc("save_character_bundle", {
+      p_character_id: pjId,
+      p_character: null,
+      p_player_data: { appearance: "edited by linked player", resource_values: { pv: "manually edited" } },
+      p_items: [],
+      p_conditions: [],
+      p_gm_notes: null,
+    });
+    expect(saved.error).toBeNull();
+
+    const direct = await player.from("characters").update({ name: "unauthorized" }).eq("id", pjId).select("name");
+    expect(direct.error || direct.data?.length === 0).toBe(true);
+    const verified = await master.from("characters").select("name").eq("id", pjId).single();
+    expect(verified.data?.name).not.toBe("unauthorized");
+  });
+
+  it("rolls back related writes when one part of a bundle fails", async () => {
+    const before = await master.from("characters").select("name").eq("id", pjId).single();
+    if (before.error) throw new Error("Unable to load integration fixture before rollback test.");
+
+    const failed = await master.rpc("save_character_bundle", {
+      p_character_id: pjId,
+      p_character: {
+        name: "must rollback",
+        age: "manual",
+        character_type: "pj",
+        status: "rascunho",
+        player_id: playerId,
+        mechanical_data: {},
+      },
+      p_player_data: { appearance: "must rollback" },
+      p_items: [{ quantity: "not-numeric" }],
+      p_conditions: [],
+      p_gm_notes: null,
+    });
+    expect(failed.error).not.toBeNull();
+
+    const after = await master.from("characters").select("name").eq("id", pjId).single();
+    const details = await master.from("character_player_data").select("appearance").eq("character_id", pjId).single();
+    expect(after.data?.name).toBe(before.data.name);
+    expect(details.data?.appearance).toBe("edited by linked player");
+  });
+
+  it("supports master edit and confirmed delete of its isolated fixture", async () => {
+    const edited = await master.from("characters").update({ name: "master edit" }).eq("id", pjId).select("id").single();
+    expect(edited.error).toBeNull();
+    expect(edited.data?.id).toBe(pjId);
+
+    const deleted = await master.from("characters").delete().eq("id", npcId).select("id").single();
+    if (deleted.error || !deleted.data) throw new Error("Unable to delete the isolated integration fixture.");
+    expect(deleted.data.id).toBe(npcId);
+    npcId = "";
+    const missing = await master.from("characters").select("id").eq("id", deleted.data.id).maybeSingle();
+    expect(missing.data).toBeNull();
+  });
+});

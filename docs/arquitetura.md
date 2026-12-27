@@ -45,20 +45,20 @@ src/
     └── validation/      # validação de formato e integridade, não de mecânicas
 ```
 
-É uma proposta de organização, não uma estrutura já criada. Adicionar páginas conforme fluxos aprovados; evitar diretórios `domain`, `engine` ou serviços independentes sem necessidade concreta.
+Estrutura atual em `src/`: rotas App Router para áreas do mestre/jogador e fichas, componentes `auth/`, `ficha/`, `layout/` e `ui/`, e módulos `lib/auth/`, `lib/characters/`, `lib/supabase/` e `lib/validation/`. Os testes de validação ficam em `src/lib/validation`; integração Supabase fica opt-in em `tests/integration/`. Não há diretórios `domain`/`engine` nem servidor independente.
 
 ## 3. Modelo de dados
 
-Modelo conceitual enxuto. Os nomes/colunas abaixo são propostas; não constituem schema aprovado nem autorização para criar migrations.
+O schema inicial de fichas está versionado em `supabase/migrations/20261227160000_characters_and_sheet_data.sql`; ainda precisa ser aplicado ao projeto Supabase. `profiles` e a autenticação foram criados na migration anterior.
 
 | Entidade | Conteúdo e razão de existir |
 |---|---|
 | `profiles` | Uma linha por usuário autenticado, referenciando `auth.users`; papel mestre/jogador. Necessária para distinguir papéis sem duplicar credenciais. |
-| `characters` | Identidade mínima (nome/idade), tipo PJ/NPC, criador, vínculo opcional ao jogador e estado administrativo, se aprovados. Guarda `mechanical_data` manual (candidato JSONB) para atributos, perícias, talentos, habilidades e características derivadas; não há tabelas de catálogo nem validações de combinação. |
-| `character_player_data` | Conteúdo narrativo editável autorizado, valores atuais de recursos inseridos manualmente e referência ao objeto do retrato. Separação da ficha estrutural facilita conceder escrita apenas aos campos aprovados para jogador. Pode ser 1:1 com personagem. |
-| `character_items` | Itens de inventário são múltiplos por personagem e precisam de operações/quantidades individuais. Nome, detalhes, quantidade, ativo e durabilidade (se aplicável) são dados manuais; sem catálogo ou concessão automática. Não impor limites mecânicos no banco. |
-| `character_conditions` | Condições são registros múltiplos, anotados manualmente com intensidade/detalhes se necessários; sem aplicação de efeitos ou progressão automatizada. Pode ser embutida em dados da ficha se não exigir operação individual. |
-| `gm_notes` | Notas privadas (personagem, autor e conteúdo) em tabela separada para que RLS negue leitura a jogadores mesmo quando acessam a ficha vinculada. |
+| `characters` | Identidade (nome/idade), tipo PJ/NPC, criador, vínculo opcional, estado e `mechanical_data` JSONB manual. Não há catálogo, concessões nem verificações de compatibilidade. |
+| `character_player_data` | Narrativa e campos de texto próprios para recursos atuais/máximos/moedas/modificadores manuais. Separada da ficha estrutural, 1:1, para autorizar ao jogador somente esses dados vinculados. |
+| `character_items` | Itens múltiplos por personagem com nome, detalhes, quantidade, ativo e durabilidade manuais; sem catálogo ou limites mecânicos. |
+| `character_conditions` | Condições múltiplas com nome, intensidade e detalhes manuais; sem aplicação automática de efeitos. |
+| `gm_notes` | Notas privadas com personagem, autor e conteúdo em tabela separada; RLS nega acesso a jogadores. |
 
 Campos narrativos conhecidos (aparência, histórico, personalidade, motivações, objetivos, crenças e princípios) cabem em `character_player_data`; identidade e vínculo ficam em `characters`. Valores mecânicos variáveis e sem esquema autoral completo ficam juntos em um objeto manual, não em relações de concessão. Inventário e anotações privadas são relacionados por terem cardinalidade/privacidade próprias. Nenhum tipo, valor de regra ou atributo calculado é presumido.
 
@@ -75,7 +75,7 @@ erDiagram
   CHARACTERS ||--o{ GM_NOTES : possui_privadas
 ```
 
-`mechanical_data` e a forma/estrutura de `character_player_data` precisam de decisão de esquema. Se o tipo/modelo de ficha ou os estados de personagem não forem aprovados, não os transformar em enum/constraint. A política de exclusão também precisa definir o destino de registros relacionados; não presumir cascata.
+`mechanical_data` aceita somente objeto JSON estruturalmente válido; seu conteúdo continua manual. A migration restringe tipo PJ/NPC, estado e vínculo de PJ, sem impor regras de RPG. A exclusão confirmada pelo mestre remove dados relacionados via FK cascade; não existe upload de retrato neste incremento.
 
 ## 4. Autenticação e autorização
 
@@ -99,7 +99,7 @@ O RLS de linhas não resolve sozinho permissões por coluna. A separação entre
 | `gm_notes` | Acesso autorizado ao conteúdo privado. | Sem política de leitura ou escrita. |
 | Storage de retratos | Acesso conforme ficha autorizada. | Somente objeto de ficha vinculada e permitido; bucket não público. |
 
-As políticas devem verificar o vínculo no banco, não confiar em um `character_id` fornecido pela interface. Escrever dados de jogador em tabelas separadas permite restringir atualizações diretas sem criar uma camada de autorização duplicada. A policy exata depende das decisões do README; essa descrição é arquitetura proposta, não migration.
+As políticas verificam o vínculo no banco, não confiam em um `character_id` da interface. Os campos editáveis pelo jogador estão em tabela separada; `characters` não permite update de jogador. A role também é verificada no servidor pela consulta autenticada a `profiles` antes das ações.
 
 ## 5. Armazenamento de imagens
 
@@ -127,10 +127,8 @@ Vercel é o destino previsto. Desenvolvimento, preview e produção devem manter
 - **DP-06:** tipos/limite de tamanho de retrato, retenção e política de Storage.
 - **DP-07:** backup e restauração antes de produção.
 - **DP-09:** ambiente/condições para medir RNF-03.
-- **DP-10:** aprovar relações/campos finais e comportamento de exclusão no modelo.
-- **DP-17:** escolher salvamento manual/autosave e tratamento de concorrência; não confirmar gravação antes de resposta do banco.
-- **DP-21:** fixar versões e pacotes da stack definida (não reconsiderar a stack sem solicitação).
+- Revisar/aplicar a migration de fichas após conferir o schema e policies no projeto Supabase.
 - **DP-22:** definir ambientes e configuração da Vercel/Supabase.
-- **DP-23:** aprovar representação dos valores manuais (colunas tipadas versus JSONB) e estrutura mínima de registros livres. Recomendação: JSONB restrito a dados mecânicos variáveis, com validação estrutural; manter texto narrativo e relações realmente multivaloradas em campos/tabelas simples.
+- DP-17 está atendida pelo salvamento manual em uma RPC transacional; não há autosave. DP-21 (versões/pacotes) está definida no `package.json`.
 
 As políticas finais de acesso dependem da matriz proposta no README. Mecânicas pendentes não bloqueiam esse modelo nem o desenvolvimento de persistência para valores manuais.

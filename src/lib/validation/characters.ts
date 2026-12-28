@@ -7,6 +7,7 @@ import type {
   ManualSkillEntry,
   ManualTrainingAbility,
   ManualMechanics,
+  ManualLanguageKnowledge,
   PlayerDataInput,
 } from "@/types/characters";
 
@@ -93,6 +94,18 @@ function readTrainingAbilities(value: unknown): ValidationResult<ManualTrainingA
   return valid(entries);
 }
 
+function readLanguageKnowledge(value: unknown): ValidationResult<ManualLanguageKnowledge> {
+  if (value === undefined || value === null) return valid({ imperialKnown: false, nativeDialect: "", additionalLanguages: [] });
+  if (!isRecord(value)) return invalid("Dados de idiomas inválidos.");
+  const imperialKnown = readBoolean(value.imperialKnown, "languages.imperialKnown");
+  const nativeDialect = readText(value.nativeDialect, "languages.nativeDialect");
+  const additionalLanguages = readStringArray(value.additionalLanguages ?? [], "languages.additionalLanguages");
+  if (!imperialKnown.ok) return invalid(imperialKnown.error);
+  if (!nativeDialect.ok) return invalid(nativeDialect.error);
+  if (!additionalLanguages.ok) return invalid(additionalLanguages.error);
+  return valid({ imperialKnown: imperialKnown.value, nativeDialect: nativeDialect.value, additionalLanguages: additionalLanguages.value });
+}
+
 function readLegacyJson(value: unknown): ValidationResult<Record<string, unknown>> {
   if (value === undefined || value === null) return valid({});
   if (!isRecord(value)) return invalid("Dados mecânicos anteriores inválidos.");
@@ -129,6 +142,7 @@ function readMechanics(value: unknown): ValidationResult<ManualMechanics> {
   const legacyTrainingTracks = readText(value.legacyTrainingTracks ?? value.trainingTracks, "trainingTracks");
   const trainingTrackSelections = readStringArray(value.trainingTrackSelections ?? [], "trainingTrackSelections");
   const trainingAbilities = readTrainingAbilities(value.trainingAbilities ?? []);
+  const languages = readLanguageKnowledge(value.languages);
   const talentSelections = readStringArray(value.talentSelections ?? [], "talentSelections");
   const legacyTalents = readText(value.legacyTalents ?? value.talents, "talents");
   const legacyAbilities = readText(value.legacyAbilities ?? value.abilities, "abilities");
@@ -156,6 +170,7 @@ function readMechanics(value: unknown): ValidationResult<ManualMechanics> {
   if (!legacyTrainingTracks.ok) return invalid(legacyTrainingTracks.error);
   if (!trainingTrackSelections.ok) return invalid(trainingTrackSelections.error);
   if (!trainingAbilities.ok) return invalid(trainingAbilities.error);
+  if (!languages.ok) return invalid(languages.error);
   if (!talentSelections.ok) return invalid(talentSelections.error);
   if (!legacyTalents.ok) return invalid(legacyTalents.error);
   if (!legacyAbilities.ok) return invalid(legacyAbilities.error);
@@ -182,6 +197,7 @@ function readMechanics(value: unknown): ValidationResult<ManualMechanics> {
     legacyTrainingTracks: legacyTrainingTracks.value,
     trainingTrackSelections: trainingTrackSelections.value,
     trainingAbilities: trainingAbilities.value,
+    languages: languages.value,
     talentSelections: talentSelections.value,
     legacyTalents: legacyTalents.value,
     legacyAbilities: legacyAbilities.value,

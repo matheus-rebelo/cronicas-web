@@ -1,13 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
   ATTRIBUTE_CATALOG,
+  ADDITIONAL_LANGUAGES_BY_MIND,
+  DIALECT_CATALOG,
   DIE_CATALOG,
+  ETHNIC_GROUP_CATALOG,
   ETHNICITY_CATALOG,
   ETHNIC_TALENT_CATALOG,
   findCatalogEntryByIdOrName,
   INITIAL_ATTRIBUTE_DICE,
   learningSkillCatalog,
   LEARNING_DICE_BY_MIND,
+  LANGUAGE_CATALOG,
   ORIGIN_CATALOG,
   PROFILE_CATALOG,
   REALM_CATALOG,
@@ -58,16 +62,18 @@ describe("documented character creation catalogs", () => {
   });
 
   it("keeps ethnicity hierarchy and all talent references valid", () => {
-    expect(ETHNICITY_CATALOG).toHaveLength(11);
+    expect(ETHNIC_GROUP_CATALOG.map((entry) => entry.name)).toEqual(["Edaín", "Haedrim"]);
+    expect(ETHNICITY_CATALOG).toHaveLength(9);
     expect(ETHNIC_TALENT_CATALOG).toHaveLength(9);
     expect(new Set(ETHNICITY_CATALOG.map((entry) => entry.id)).size).toBe(ETHNICITY_CATALOG.length);
     for (const ethnicity of ETHNICITY_CATALOG) {
-      if (ethnicity.parentId) expect(ETHNICITY_CATALOG.some((parent) => parent.id === ethnicity.parentId)).toBe(true);
+      if (ethnicity.groupId) expect(ETHNIC_GROUP_CATALOG.some((group) => group.id === ethnicity.groupId)).toBe(true);
       if (ethnicity.talentId) expect(ETHNIC_TALENT_CATALOG.some((talent) => talent.id === ethnicity.talentId)).toBe(true);
     }
+    expect(ETHNICITY_CATALOG.some((entry) => entry.name === "Edaín" || entry.name === "Haedrim")).toBe(false);
     expect(ETHNICITY_CATALOG.find((entry) => entry.id === "mestico")?.talentId).toBe("sangue-misturado");
-    expect(ETHNICITY_CATALOG.filter((entry) => entry.parentId === "edain")).toHaveLength(5);
-    expect(ETHNICITY_CATALOG.filter((entry) => entry.parentId === "haedrim")).toHaveLength(3);
+    expect(ETHNICITY_CATALOG.filter((entry) => entry.groupId === "edain")).toHaveLength(5);
+    expect(ETHNICITY_CATALOG.filter((entry) => entry.groupId === "haedrim")).toHaveLength(3);
   });
 
   it("preserves existing profile names and adds documented descriptions and ability references", () => {
@@ -82,8 +88,36 @@ describe("documented character creation catalogs", () => {
     expect(findCatalogEntryByIdOrName(PROFILE_CATALOG, "Impetuoso")?.id).toBe("impetuoso");
     expect(findCatalogEntryByIdOrName(PROFILE_CATALOG, "impetuoso")?.name).toBe("Impetuoso");
     expect(findCatalogEntryByIdOrName(ORIGIN_CATALOG, "Nobre")?.id).toBe("nobre");
-    expect(findCatalogEntryByIdOrName(ETHNICITY_CATALOG, "Edaín")?.id).toBe("edain");
+    expect(findCatalogEntryByIdOrName(ETHNIC_GROUP_CATALOG, "Edaín")?.id).toBe("edain");
     expect(findCatalogEntryByIdOrName(SKILL_CATALOG, "Atletismo")?.id).toBe("atletismo");
+  });
+
+  it("keeps the nine author-provided realm names and stable identifiers", () => {
+    expect(REALM_CATALOG.map((entry) => entry.name)).toEqual([
+      "Galard", "Lancastilla", "Vhordalia", "Zaphyr", "Panteria", "Syoux", "Dolldurr", "Caeryon", "Ilhas Negras",
+    ]);
+    expect(new Set(REALM_CATALOG.map((entry) => entry.id)).size).toBe(9);
+    expect(findCatalogEntryByIdOrName(REALM_CATALOG, "Lancastilla")?.id).toBe("lancastilla");
+  });
+
+  it("keeps language families distinct from the Imperial language and references dialects correctly", () => {
+    expect(LANGUAGE_CATALOG.map((language) => [language.id, language.name, language.type])).toEqual([
+      ["imperial", "Imperial", "language"], ["goedrim", "Goëdrim", "family"], ["fanari", "Fanari", "family"],
+    ]);
+    expect(new Set(LANGUAGE_CATALOG.map((language) => language.id)).size).toBe(LANGUAGE_CATALOG.length);
+    expect(LANGUAGE_CATALOG.find((language) => language.id === "imperial")?.memberIds).toEqual([]);
+    expect(DIALECT_CATALOG).toHaveLength(7);
+    expect(DIALECT_CATALOG.filter((dialect) => dialect.languageId === "goedrim").map((dialect) => dialect.name)).toEqual(["Caenori", "Galanor", "Njordüm"]);
+    expect(DIALECT_CATALOG.filter((dialect) => dialect.languageId === "fanari").map((dialect) => dialect.name)).toEqual(["Alanar", "Zachonyr", "Mrozhain", "Guenyar"]);
+    for (const language of LANGUAGE_CATALOG) {
+      expect(language.memberIds).toEqual(DIALECT_CATALOG.filter((dialect) => dialect.languageId === language.id).map((dialect) => dialect.id));
+    }
+    expect(new Set(DIALECT_CATALOG.map((dialect) => dialect.id)).size).toBe(DIALECT_CATALOG.length);
+    expect(DIALECT_CATALOG.every((dialect) => LANGUAGE_CATALOG.some((language) => language.id === dialect.languageId && language.type === "family"))).toBe(true);
+  });
+
+  it("provides only the documented additional-language reference by Mind", () => {
+    expect(ADDITIONAL_LANGUAGES_BY_MIND).toEqual({ d4: 0, d6: 1, d8: 2, d10: 3, d12: 4 });
   });
 
   it("keeps training tracks and abilities uniquely identified and cross-referenced", () => {
@@ -113,7 +147,6 @@ describe("documented character creation catalogs", () => {
   it("retains the documented dice and leaves unavailable or out-of-scope catalogs empty", () => {
     expect(DIE_CATALOG.map((die) => die.value)).toEqual(["d4", "d6", "d8", "d10", "d12"]);
     expect(INITIAL_ATTRIBUTE_DICE).toEqual(["d4", "d6", "d8", "d10"]);
-    expect(REALM_CATALOG).toEqual([]);
     expect(TALENT_CATALOG).toEqual([]);
   });
 });

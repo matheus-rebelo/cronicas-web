@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mapCharacterDerived, mapCharacterResources, mapTrainingAbilities } from "./mappers";
+import { mapCharacterDerived, mapCharacterLanguages, mapCharacterResources, mapTrainingAbilities } from "./mappers";
 
 describe("character persistence mappings", () => {
   it("loads zero-valued current and maximum resources without turning them into empty fields", () => {
@@ -26,5 +26,18 @@ describe("character persistence mappings", () => {
       { track: "artista", name: "chamativo" },
       { track: "Trilha anterior", name: "Habilidade personalizada" },
     ]);
+  });
+
+  it("loads language records and defaults older JSONB sheets to empty language knowledge", () => {
+    expect(mapCharacterLanguages({
+      imperialKnown: true,
+      nativeDialect: "caenori",
+      additionalLanguages: ["imperial", "galanor", "Idioma personalizado"],
+    })).toEqual({
+      imperialKnown: true,
+      nativeDialect: "caenori",
+      additionalLanguages: ["imperial", "galanor", "Idioma personalizado"],
+    });
+    expect(mapCharacterLanguages(undefined)).toEqual({ imperialKnown: false, nativeDialect: "", additionalLanguages: [] });
   });
 });

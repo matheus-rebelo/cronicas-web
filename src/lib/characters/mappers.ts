@@ -1,4 +1,4 @@
-import type { CharacterEditorValue, ManualTrainingAbility } from "@/types/characters";
+import type { CharacterEditorValue, ManualLanguageKnowledge, ManualTrainingAbility } from "@/types/characters";
 
 function record(value: unknown): Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
@@ -45,4 +45,13 @@ export function mapTrainingAbilities(value: unknown): ManualTrainingAbility[] {
       return { track: text(item.track), name: text(item.name) };
     })
     : [];
+}
+
+export function mapCharacterLanguages(value: unknown): ManualLanguageKnowledge {
+  const data = record(value);
+  return {
+    imperialKnown: data.imperialKnown === true,
+    nativeDialect: text(data.nativeDialect),
+    additionalLanguages: Array.isArray(data.additionalLanguages) ? data.additionalLanguages.map(text) : [],
+  };
 }

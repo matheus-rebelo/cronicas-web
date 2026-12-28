@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import type { UserRole } from "@/lib/auth/profile";
 import { emptyCharacterEditorValue, type CharacterEditorValue, type CharacterProfileOption, type CharacterType } from "@/types/characters";
-import { mapCharacterDerived, mapCharacterResources, mapTrainingAbilities } from "@/lib/characters/mappers";
+import { mapCharacterDerived, mapCharacterLanguages, mapCharacterResources, mapTrainingAbilities } from "@/lib/characters/mappers";
 
 function text(value: unknown) {
   if (typeof value === "string") return value;
@@ -35,7 +35,7 @@ function mapMechanics(value: unknown): CharacterEditorValue["mechanics"] {
   const knownKeys = new Set([
     "attributes", "skills", "specializations", "originSkillOptions", "originSkills", "learningSkills", "additionalSkills",
     "ethnicity", "ethnicTalent", "ethnicChoices", "origin", "profile", "profileAbility", "trainingTracks",
-    "trainingTrackSelections", "trainingAbilities", "talentSelections", "talents", "abilities", "level", "derived",
+    "trainingTrackSelections", "trainingAbilities", "languages", "talentSelections", "talents", "abilities", "level", "derived",
   ]);
   const legacyExtra = Object.fromEntries(Object.entries(data).filter(([key]) => !knownKeys.has(key)));
   return {
@@ -61,6 +61,7 @@ function mapMechanics(value: unknown): CharacterEditorValue["mechanics"] {
     legacyTrainingTracks: text(data.trainingTracks),
     trainingTrackSelections: stringArray(data.trainingTrackSelections),
     trainingAbilities: mapTrainingAbilities(data.trainingAbilities),
+    languages: mapCharacterLanguages(data.languages),
     talentSelections: stringArray(data.talentSelections),
     legacyTalents: text(data.talents),
     legacyAbilities: text(data.abilities),

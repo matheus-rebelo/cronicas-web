@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ATTRIBUTE_CATALOG, DEFENSE_AND_MOVEMENT_BY_AGILITY, DIE_CATALOG, ETHNICITY_CATALOG, ETHNIC_TALENT_CATALOG, findCatalogEntryByIdOrName, learningSkillCatalog, LEARNING_DICE_BY_MIND, ORIGIN_CATALOG, PROFILE_CATALOG, REALM_CATALOG, SKILL_CATALOG, TALENT_CATALOG, TRAINING_ABILITY_CATALOG, TRAINING_CATALOG } from "@/data/rpg-catalogs";
+import { ADDITIONAL_LANGUAGES_BY_MIND, ATTRIBUTE_CATALOG, DEFENSE_AND_MOVEMENT_BY_AGILITY, DIALECT_CATALOG, DIE_CATALOG, ETHNIC_GROUP_CATALOG, ETHNICITY_CATALOG, ETHNIC_TALENT_CATALOG, findCatalogEntryByIdOrName, LANGUAGE_CATALOG, learningSkillCatalog, LEARNING_DICE_BY_MIND, ORIGIN_CATALOG, PROFILE_CATALOG, REALM_CATALOG, SKILL_CATALOG, TALENT_CATALOG, TRAINING_ABILITY_CATALOG, TRAINING_CATALOG } from "@/data/rpg-catalogs";
 import {
   archiveMasterCharacter,
   deleteMasterCharacter,
@@ -27,12 +27,22 @@ const attributeLabels = Object.fromEntries(ATTRIBUTE_CATALOG.map((attribute) => 
 const profileOptions: CatalogOption[] = PROFILE_CATALOG.map((profile) => ({ value: profile.id, label: profile.name, aliases: [profile.name], description: profile.description }));
 const profileAbilityOptions: CatalogOption[] = PROFILE_CATALOG.map((profile) => ({ value: profile.abilityId, label: profile.ability, aliases: [profile.ability], description: profile.abilityDescription }));
 const ethnicityOptions: CatalogOption[] = ETHNICITY_CATALOG.map((entry) => {
-  const parent = entry.parentId ? ETHNICITY_CATALOG.find((candidate) => candidate.id === entry.parentId) : undefined;
+  const parent = entry.groupId ? ETHNIC_GROUP_CATALOG.find((candidate) => candidate.id === entry.groupId) : undefined;
   return { value: entry.id, label: parent ? `${parent.name} · ${entry.name}` : entry.name, aliases: [entry.name], description: entry.description, group: parent?.name };
 });
 const ethnicTalentOptions: CatalogOption[] = ETHNIC_TALENT_CATALOG.map((entry) => ({ value: entry.id, label: entry.name, aliases: [entry.name], description: entry.description }));
 const originOptions: CatalogOption[] = ORIGIN_CATALOG.map((entry) => ({ value: entry.id, label: entry.name, aliases: [entry.name], description: entry.description }));
-const realmOptions: CatalogOption[] = REALM_CATALOG.map((entry) => ({ value: entry.name, label: entry.name, description: entry.description }));
+const realmOptions: CatalogOption[] = REALM_CATALOG.map((entry) => ({ value: entry.id, label: entry.name, aliases: [entry.name], description: entry.description }));
+const dialectOptions: CatalogOption[] = DIALECT_CATALOG.map((dialect) => ({
+  value: dialect.id,
+  label: `${LANGUAGE_CATALOG.find((language) => language.id === dialect.languageId)?.name ?? ""} · ${dialect.name}`,
+  aliases: [dialect.name],
+  group: LANGUAGE_CATALOG.find((language) => language.id === dialect.languageId)?.name,
+}));
+const additionalLanguageOptions: CatalogOption[] = [
+  { value: "imperial", label: "Imperial", aliases: ["Imperial"], group: "Língua" },
+  ...dialectOptions,
+];
 const skillOptions: CatalogOption[] = SKILL_CATALOG.map((entry) => ({
   value: entry.id,
   label: entry.name,
@@ -126,6 +136,17 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
 
   function setTrainingAbilities(value: CharacterEditorValue["mechanics"]["trainingAbilities"]) {
     setForm((current) => ({ ...current, mechanics: { ...current.mechanics, trainingAbilities: value } }));
+    setFeedback(null);
+  }
+
+  function setLanguageKnowledge<K extends keyof CharacterEditorValue["mechanics"]["languages"]>(
+    key: K,
+    value: CharacterEditorValue["mechanics"]["languages"][K],
+  ) {
+    setForm((current) => ({
+      ...current,
+      mechanics: { ...current.mechanics, languages: { ...current.mechanics.languages, [key]: value } },
+    }));
     setFeedback(null);
   }
 
@@ -266,6 +287,8 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
     .filter((name) => name && selectedOriginSkillNames.has(canonicalSkillId(name)));
   const selectedProfile = findCatalogEntryByIdOrName(PROFILE_CATALOG, form.mechanics.profile);
   const selectedEthnicity = findCatalogEntryByIdOrName(ETHNICITY_CATALOG, form.mechanics.ethnicity);
+  const selectedEthnicGroup = findCatalogEntryByIdOrName(ETHNIC_GROUP_CATALOG, form.mechanics.ethnicity);
+  const ethnicityFieldValue = selectedEthnicGroup && !selectedEthnicity ? selectedEthnicGroup.name : form.mechanics.ethnicity;
   const referencedEthnicTalent = selectedEthnicity?.talentId
     ? ETHNIC_TALENT_CATALOG.find((talent) => talent.id === selectedEthnicity.talentId)
     : undefined;
@@ -342,14 +365,18 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
 
       <SectionCard title="Etnia e talento étnico" description="A seleção e as escolhas são manuais; nenhum talento ou efeito é concedido automaticamente.">
         <div className="grid gap-4 sm:grid-cols-2">
-          <CatalogSelectField id="ethnicity" label="Etnia / ramificação" value={form.mechanics.ethnicity} options={ethnicityOptions} readOnly={!isMaster} onChange={(value) => setMechanicsText("ethnicity", value)} helpText="As ramificações aparecem agrupadas por etnia; selecionar não concede talentos." />
+          <CatalogSelectField id="ethnicity" label="Etnia" value={ethnicityFieldValue} options={ethnicityOptions} readOnly={!isMaster} onChange={(value) => setMechanicsText("ethnicity", value)} helpText="As etnias são agrupadas por grupo étnico; grupos não são opções selecionáveis e talentos não são concedidos automaticamente." />
+          {selectedEthnicGroup && !selectedEthnicity ? <p className="sm:col-span-2 text-xs text-[var(--muted)]">O valor legado “{selectedEthnicGroup.name}” foi preservado; agora esse nome representa um grupo étnico, não uma etnia selecionável.</p> : null}
           <CatalogSelectField id="ethnic-talent" label="Talento étnico (registro manual)" value={form.mechanics.ethnicTalent} options={ethnicTalentOptions} readOnly={!isMaster} onChange={(value) => setMechanicsText("ethnicTalent", value)} helpText="A referência da etnia selecionada é informativa; o talento não é preenchido automaticamente." />
           {referencedEthnicTalent ? <details className="sm:col-span-2 rounded-md border border-[var(--border)] p-3 text-sm"><summary className="cursor-pointer">Talento documentado para {selectedEthnicity?.name}: {referencedEthnicTalent.name}</summary><p className="mt-2 text-[var(--muted)]">{referencedEthnicTalent.description}</p></details> : null}
+          <details className="sm:col-span-2 rounded-md border border-[var(--border)] px-3 py-2 text-xs">
+            <summary className="cursor-pointer text-[var(--muted)]">Consultar descrições dos grupos étnicos</summary>
+            <div className="mt-2 space-y-2">{ETHNIC_GROUP_CATALOG.map((group) => <details key={group.id}><summary className="cursor-pointer">{group.name}</summary><p className="mt-1 leading-5 text-[var(--muted)]">{group.description}</p></details>)}</div>
+          </details>
           <div className="sm:col-span-2">
             <FormField id="ethnic-choices" label="Escolhas adicionais exigidas pelo talento (quando houver)" value={form.mechanics.ethnicChoices} multiline readOnly={!isMaster} onChange={(value) => setMechanicsText("ethnicChoices", value)} />
           </div>
         </div>
-        {ETHNICITY_CATALOG.length === 0 ? <p className="mt-3 text-xs text-[var(--muted)]">Nomes e descrições de etnias ainda não constam no documento de regras disponível; valores anteriores foram preservados.</p> : null}
       </SectionCard>
 
       <SectionCard title="Perícias">
@@ -487,6 +514,38 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
             Referência para Agilidade {form.mechanics.attributes.agilidade}: Defesa {DEFENSE_AND_MOVEMENT_BY_AGILITY[form.mechanics.attributes.agilidade].defense}, deslocamento {DEFENSE_AND_MOVEMENT_BY_AGILITY[form.mechanics.attributes.agilidade].movement}. Não preenchido automaticamente.
           </p>
         ) : null}
+      </SectionCard>
+
+      <SectionCard title="Idiomas" description="Registros informativos; nenhum idioma ou dialeto é concedido automaticamente.">
+        <p className="mb-3 text-xs text-[var(--muted)]">Na criação, personagens provenientes do Império recebem como orientação a Língua Imperial e um dialeto nativo definido pela formação cultural. O mestre pode ajustar os registros; a etnia e o reino não determinam o dialeto.</p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="flex items-center gap-2 text-sm sm:col-span-2">
+            <input type="checkbox" checked={form.mechanics.languages.imperialKnown} disabled={!isMaster} onChange={(event) => setLanguageKnowledge("imperialKnown", event.target.checked)} />
+            Conhece a Língua Imperial
+          </label>
+          <CatalogSelectField
+            id="native-dialect"
+            label="Dialeto nativo"
+            value={form.mechanics.languages.nativeDialect}
+            options={dialectOptions}
+            readOnly={!isMaster}
+            onChange={(value) => setLanguageKnowledge("nativeDialect", value)}
+            helpText="Goëdrim e Fanari agrupam dialetos; um dialeto não implica domínio da língua inteira ou dos demais dialetos."
+          />
+          <div className="sm:col-span-2">
+            <p className="mb-2 text-xs text-[var(--muted)]">
+              Idiomas/dialetos adicionais registrados: <strong className="tabular-nums text-[var(--foreground)]">{form.mechanics.languages.additionalLanguages.filter((value) => value.trim()).length}</strong> · referência para Mente {form.mechanics.attributes.mente || "não definida"}: <strong className="tabular-nums text-[var(--foreground)]">{ADDITIONAL_LANGUAGES_BY_MIND[form.mechanics.attributes.mente] ?? "—"}</strong>. É uma referência, sem limite obrigatório.
+            </p>
+            <CatalogEntryList
+              id="additional-languages"
+              label="Idiomas e dialetos adicionais"
+              values={form.mechanics.languages.additionalLanguages}
+              options={additionalLanguageOptions}
+              readOnly={!isMaster}
+              onChange={isMaster ? (values) => setLanguageKnowledge("additionalLanguages", values) : undefined}
+            />
+          </div>
+        </div>
       </SectionCard>
 
       <SectionCard title="Informações narrativas">

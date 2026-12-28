@@ -48,6 +48,7 @@ describe.skipIf(!explicitlyEnabled)("character persistence and RLS (dedicated Su
           mechanical_data: {
             attributes: { fisico: "manual" },
             trainingAbilities: [{ track: "artista", name: "chamativo" }, { track: "lutador", name: "combo-de-golpes" }],
+            languages: { imperialKnown: true, nativeDialect: "caenori", additionalLanguages: ["galanor", "idioma-personalizado"] },
           },
         },
         p_player_data: { appearance: "initial test", pv: "manual", pv_max: "manual max" },
@@ -85,6 +86,9 @@ describe.skipIf(!explicitlyEnabled)("character persistence and RLS (dedicated Su
       { track: "artista", name: "chamativo" },
       { track: "lutador", name: "combo-de-golpes" },
     ]);
+    expect(data?.mechanical_data.languages).toEqual({
+      imperialKnown: true, nativeDialect: "caenori", additionalLanguages: ["galanor", "idioma-personalizado"],
+    });
 
     const details = await master.from("character_player_data").select("appearance, pv_current, pv_max").eq("character_id", pjId).single();
     expect(details.data?.appearance).toBe("initial test");
@@ -141,6 +145,10 @@ describe.skipIf(!explicitlyEnabled)("character persistence and RLS (dedicated Su
     expect(direct.error || direct.data?.length === 0).toBe(true);
     const verified = await master.from("characters").select("name").eq("id", pjId).single();
     expect(verified.data?.name).not.toBe("unauthorized");
+    const verifiedLanguages = await master.from("characters").select("mechanical_data").eq("id", pjId).single();
+    expect(verifiedLanguages.data?.mechanical_data.languages).toEqual({
+      imperialKnown: true, nativeDialect: "caenori", additionalLanguages: ["galanor", "idioma-personalizado"],
+    });
   });
 
   it("rolls back related writes when one part of a bundle fails", async () => {

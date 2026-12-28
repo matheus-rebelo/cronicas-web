@@ -35,7 +35,8 @@ describe("character input validation", () => {
       playerData: emptyCharacterEditorValue.playerData,
       items: [],
       conditions: [],
-      mechanics: { attributes: { fisico: "tampering" } },
+      mechanics: { attributes: { fisico: "tampering" }, languages: { imperialKnown: true, nativeDialect: "caenori", additionalLanguages: ["fanari"] } },
+      languages: { imperialKnown: true, nativeDialect: "caenori", additionalLanguages: ["fanari"] },
       gmNotes: ["must not be accepted"],
       trainingAbilities: [{ track: "forged", name: "forged" }],
     });
@@ -62,6 +63,30 @@ describe("character input validation", () => {
       { track: "artista", name: "chamativo" },
       { track: "lutador", name: "combo-de-golpes" },
     ]);
+  });
+
+  it("accepts manual language records and supplies empty defaults for legacy sheets", () => {
+    const current = parseMasterCharacterInput({
+      ...emptyCharacterEditorValue,
+      mechanics: {
+        ...emptyCharacterEditorValue.mechanics,
+        ethnicity: "edain",
+        languages: { imperialKnown: true, nativeDialect: "caenori", additionalLanguages: ["galanor", "Idioma personalizado"] },
+      },
+    });
+    const legacyMechanics = { ...emptyCharacterEditorValue.mechanics };
+    delete (legacyMechanics as Partial<typeof legacyMechanics>).languages;
+    const legacy = parseMasterCharacterInput({ ...emptyCharacterEditorValue, mechanics: legacyMechanics });
+
+    expect(current.ok).toBe(true);
+    if (current.ok) {
+      expect(current.value.mechanics.ethnicity).toBe("edain");
+      expect(current.value.mechanics.languages).toEqual({
+        imperialKnown: true, nativeDialect: "caenori", additionalLanguages: ["galanor", "Idioma personalizado"],
+      });
+    }
+    expect(legacy.ok).toBe(true);
+    if (legacy.ok) expect(legacy.value.mechanics.languages).toEqual({ imperialKnown: false, nativeDialect: "", additionalLanguages: [] });
   });
 
   it("preserves zero values as entered and distinct from empty fields", () => {

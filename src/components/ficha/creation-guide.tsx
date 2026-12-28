@@ -2,6 +2,9 @@ import {
   ATTRIBUTE_CATALOG,
   DIE_CATALOG,
   DEFENSE_AND_MOVEMENT_BY_AGILITY,
+  ADDITIONAL_LANGUAGES_BY_MIND,
+  DIALECT_CATALOG,
+  ETHNIC_GROUP_CATALOG,
   ETHNICITY_CATALOG,
   ETHNIC_TALENT_CATALOG,
   INITIAL_EQUIPMENT_GUIDE,
@@ -50,7 +53,7 @@ export function CreationGuide({ onClose }: { onClose: () => void }) {
         <section>
           <h3 className="font-semibold">3. Etnia</h3>
           <p>Escolha uma etnia ou ramificação e registre manualmente o talento documentado. A seleção não concede nem preenche talentos automaticamente.</p>
-          <p className="mt-1 text-xs">Etnias documentadas: {ETHNICITY_CATALOG.filter((entry) => !entry.parentId).map((entry) => `${entry.name}${ETHNICITY_CATALOG.some((child) => child.parentId === entry.id) ? ` (${ETHNICITY_CATALOG.filter((child) => child.parentId === entry.id).map((child) => child.name).join(", ")})` : ""}`).join("; ")}.</p>
+          <p className="mt-1 text-xs">Grupos: {ETHNIC_GROUP_CATALOG.map((group) => `${group.name} (${ETHNICITY_CATALOG.filter((entry) => entry.groupId === group.id).map((entry) => entry.name).join(", ")})`).join("; ")}. Mestiço permanece como classificação própria.</p>
           <p className="mt-1 text-xs">{ETHNIC_TALENT_CATALOG.length} talentos étnicos têm descrição consultável diretamente na ficha.</p>
         </section>
 
@@ -58,7 +61,18 @@ export function CreationGuide({ onClose }: { onClose: () => void }) {
           <h3 className="font-semibold">4. Origem</h3>
           <p>Escolha uma origem e o reino no qual o personagem cresceu e recebeu formação. Entre as quatro opções da origem, escolha duas: uma com d10 (Ótimo) e outra com d8 (Bom). As perícias não são concedidas automaticamente.</p>
           <p className="mt-1 text-xs">Origens documentadas: {ORIGIN_CATALOG.map((entry) => entry.name).join(", ")}.</p>
-          <p className="mt-1 text-xs">{REALM_CATALOG.length ? `Reinos documentados: ${REALM_CATALOG.map((entry) => entry.name).join(", ")}.` : "A documentação autorizada não fornece uma lista completa de reinos; o campo permanece manual."}</p>
+          <p className="mt-1 text-xs">Reinos disponíveis: {REALM_CATALOG.map((entry) => entry.name).join(", ")}. O campo também aceita entrada manual.</p>
+        </section>
+
+        <section>
+          <h3 className="font-semibold">Idiomas</h3>
+          <p>Como orientação de criação, personagens provenientes do Império recebem conhecimento da Língua Imperial e de um dialeto nativo determinado pela formação cultural. Esses conhecimentos devem ser registrados manualmente; não são inferidos por etnia ou reino.</p>
+          <table className="mt-2 w-full text-left text-xs">
+            <thead><tr className="border-b border-[var(--border)] text-[var(--muted)]"><th className="py-1">Mente</th><th>Idiomas adicionais de referência</th></tr></thead>
+            <tbody>{Object.entries(ADDITIONAL_LANGUAGES_BY_MIND).map(([mind, count]) => <tr key={mind} className="border-b border-[var(--border)]/60"><td className="py-1 font-semibold tabular-nums">{mind}</td><td className="tabular-nums">{count}</td></tr>)}</tbody>
+          </table>
+          <p className="mt-2">Língua Imperial; famílias Goëdrim ({DIALECT_CATALOG.filter((dialect) => dialect.languageId === "goedrim").map((dialect) => dialect.name).join(", ")}) e Fanari ({DIALECT_CATALOG.filter((dialect) => dialect.languageId === "fanari").map((dialect) => dialect.name).join(", ")}).</p>
+          <details className="mt-2 text-xs"><summary className="cursor-pointer">Compreensão linguística</summary><p className="mt-1">O conhecimento de um dialeto permite ao personagem compreender parcialmente os demais dialetos pertencentes à mesma língua. Em situações que envolvam expressões desconhecidas, construções complexas ou dificuldades de comunicação, o mestre poderá solicitar um teste de Mente + Erudição. O conhecimento de um dialeto não implica o domínio dos demais dialetos de sua língua. Esta é uma referência informativa; a ficha não executa testes ou compreensão automaticamente.</p></details>
         </section>
 
         <section>

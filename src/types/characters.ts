@@ -4,6 +4,11 @@ export type DieValue = "d4" | "d6" | "d8" | "d10" | "d12";
 
 export type ManualSkillEntry = { name: string; die: string };
 export type ManualTrainingAbility = { track: string; name: string };
+export type ManualLanguageKnowledge = {
+  imperialKnown: boolean;
+  nativeDialect: string;
+  additionalLanguages: string[];
+};
 
 export type ManualMechanics = {
   legacyExtra: Record<string, unknown>;
@@ -28,6 +33,7 @@ export type ManualMechanics = {
   legacyTrainingTracks: string;
   trainingTrackSelections: string[];
   trainingAbilities: ManualTrainingAbility[];
+  languages: ManualLanguageKnowledge;
   talentSelections: string[];
   legacyTalents: string;
   legacyAbilities: string;
@@ -130,6 +136,7 @@ export const emptyMechanics: ManualMechanics = {
   legacyTrainingTracks: "",
   trainingTrackSelections: [],
   trainingAbilities: [],
+  languages: { imperialKnown: false, nativeDialect: "", additionalLanguages: [] },
   talentSelections: [],
   legacyTalents: "",
   legacyAbilities: "",

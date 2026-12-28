@@ -76,6 +76,7 @@ function toRpcCharacter(value: CharacterEditorValue) {
       trainingTracks: value.mechanics.legacyTrainingTracks,
       trainingTrackSelections: value.mechanics.trainingTrackSelections,
       trainingAbilities: value.mechanics.trainingAbilities,
+      languages: value.mechanics.languages,
       talentSelections: value.mechanics.talentSelections,
       talents: value.mechanics.legacyTalents,
       abilities: value.mechanics.legacyAbilities,

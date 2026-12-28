@@ -152,8 +152,14 @@ export const ORIGIN_CATALOG: readonly OriginCatalogEntry[] = [
   { id: "escravo", name: "Escravo", description: "Nascido em cativeiro ou submetido à escravidão durante sua formação, o personagem cresceu privado de sua liberdade e sujeito à vontade de seus senhores. Suas experiências podem envolver trabalhos braçais, serviços domésticos ou atividades especializadas, tendo aprendido a suportar privações e a reconhecer as intenções daqueles ao seu redor.", skillOptions: [skill("resistencia"), skill("atletismo"), skill("empatia"), skill("oficio")] },
 ];
 
+export type EthnicGroupCatalogEntry = { id: string; name: string; description: string };
 export type EthnicTalentCatalogEntry = { id: string; name: string; description: string };
-export type EthnicityCatalogEntry = { id: string; name: string; description: string; parentId?: string; talentId?: string };
+export type EthnicityCatalogEntry = { id: string; name: string; description: string; groupId?: string; talentId?: string };
+
+export const ETHNIC_GROUP_CATALOG: readonly EthnicGroupCatalogEntry[] = [
+  { id: "edain", name: "Edaín", description: "Os Edaín chegaram ao oeste de Erberus depois dos Haedrim. Haviam abandonado seu antigo lar, nas terras selvagens do leste, após a destruição de suas moradas por aberrações selvagens e diabólicas. A migração que sua tradição religiosa associa à Terceira Diáspora levou-os a uma região de reinos haedrim enfraquecidos por peste, seca e guerras. O que começou com acolhimento condicionado e serviço militar tornou-se uma expansão territorial e religiosa. Em busca de um novo lar, grupos edaín alcançaram Panteria, chamada Pantharia pelos Haedrim da época. Encontraram ali reinos cuja antiga força já havia sido abalada por crises sucessivas. Sua chegada não produziu, de imediato, uma guerra única entre dois povos: os senhores locais passaram a empregar guerreiros recém-chegados como mercenários, interessados sobretudo em sua habilidade de trabalhar o ferro. Os acordos com os governantes haedrim deram aos Edaín acesso às disputas entre os reinos. Com o tempo, grupos antes vinculados a esses senhores passaram a disputar o domínio das terras onde serviam. As armas de ferro lhes ofereciam uma vantagem, mas a expansão também dependia da fragilidade política dos reinos e das alianças firmadas no próprio território. Assim, a conquista de Panteria foi um processo de campanhas e mudanças de poder, não uma vitória isolada. Para os fiéis de luminares, a nova terra era uma promessa de Isa, o Sol Invencível. Essa crença deu sentido religioso à colonização e à disseminação do luminarismo, acompanhando a conquista e a conversão dos povos encontrados. Trata-se da interpretação edaín de sua chegada: para os habitantes submetidos, o mesmo processo podia significar a perda de governantes, terras e cultos. Depois de consolidar sua presença em Panteria, os Edaín avançaram pelas planícies e estabeleceram novos domínios. Sua expansão, porém, encontrou limites: não alcançaram Dolldurr, ao norte, nem Galard, a oeste. Em outras regiões, como Vhordalia, a ocupação prosseguiu entre resistência haedrim, assentamentos edaín e a formação de novos poderes locais." },
+  { id: "haedrim", name: "Haedrim", description: "Os Haedrim foram os primeiros grupos humanos a chegarem em Erberus, com suas: armas de bronze, magia primal e adoração ao deuses monstros; eles causaram o colapso da civilização élfica, praticamente extinguindo essa espécie e tornando sua raça a única dominante do continente." },
+];
 
 export const ETHNIC_TALENT_CATALOG: readonly EthnicTalentCatalogEntry[] = [
   { id: "sangue-misturado", name: "Sangue Misturado", description: "Recebe um bônus de +2 nos testes de três perícias distintas à sua escolha." },
@@ -168,16 +174,14 @@ export const ETHNIC_TALENT_CATALOG: readonly EthnicTalentCatalogEntry[] = [
 ];
 
 export const ETHNICITY_CATALOG: readonly EthnicityCatalogEntry[] = [
-  { id: "edain", name: "Edaín", description: "Os Edaín chegaram ao oeste de Erberus depois dos Haedrim. Haviam abandonado seu antigo lar, nas terras selvagens do leste, após a destruição de suas moradas por aberrações selvagens e diabólicas. A migração que sua tradição religiosa associa à Terceira Diáspora levou-os a uma região de reinos haedrim enfraquecidos por peste, seca e guerras. O que começou com acolhimento condicionado e serviço militar tornou-se uma expansão territorial e religiosa. Em busca de um novo lar, grupos edaín alcançaram Panteria, chamada Pantharia pelos Haedrim da época. Encontraram ali reinos cuja antiga força já havia sido abalada por crises sucessivas. Sua chegada não produziu, de imediato, uma guerra única entre dois povos: os senhores locais passaram a empregar guerreiros recém-chegados como mercenários, interessados sobretudo em sua habilidade de trabalhar o ferro. Os acordos com os governantes haedrim deram aos Edaín acesso às disputas entre os reinos. Com o tempo, grupos antes vinculados a esses senhores passaram a disputar o domínio das terras onde serviam. As armas de ferro lhes ofereciam uma vantagem, mas a expansão também dependia da fragilidade política dos reinos e das alianças firmadas no próprio território. Assim, a conquista de Panteria foi um processo de campanhas e mudanças de poder, não uma vitória isolada. Para os fiéis de luminares, a nova terra era uma promessa de Isa, o Sol Invencível. Essa crença deu sentido religioso à colonização e à disseminação do luminarismo, acompanhando a conquista e a conversão dos povos encontrados. Trata-se da interpretação edaín de sua chegada: para os habitantes submetidos, o mesmo processo podia significar a perda de governantes, terras e cultos. Depois de consolidar sua presença em Panteria, os Edaín avançaram pelas planícies e estabeleceram novos domínios. Sua expansão, porém, encontrou limites: não alcançaram Dolldurr, ao norte, nem Galard, a oeste. Em outras regiões, como Vhordalia, a ocupação prosseguiu entre resistência haedrim, assentamentos edaín e a formação de novos poderes locais." },
-  { id: "edain-alanitas", name: "Alanitas", parentId: "edain", description: "Sofisticados e orgulhosos, é dito que não há como superar a soberba de um Alanita, certamente o maior grupo edaínita.", talentId: "presenca-aristocratica" },
-  { id: "edain-arshaitas", name: "Arshaitas", parentId: "edain", description: "Originários da mesma linhagem ancestral dos Guenyitas, os Arshaitas preservaram muitos dos costumes seminômades de seus antepassados. Habitando as vastas planícies de Syoux, cultivam uma forte tradição equestre e valorizam a liberdade, a autonomia e os laços de parentesco.", talentId: "cavaleiro-nato" },
-  { id: "edain-guenyitas", name: "Guenyitas", parentId: "edain", description: "Descendentes dos primeiros conquistadores edaínitas de Erberus, os Guenyitas desenvolveram uma sociedade marcada pela disciplina militar, pela devoção religiosa e pelo respeito à hierarquia. São conhecidos por sua versatilidade em combate e por sua longa tradição guerreira.", talentId: "tradicao-marcial" },
-  { id: "edain-mrozitas", name: "Mrozitas", parentId: "edain", description: "Entre os grupos edaínitas, esse é o visto com mais desconfiança, os edaín que conquistaram a região de zaphyr adotaram muitos os costumes e praticas religiosas dos Haedrim que ali viviam, embora a linhagem e tradição edaínita tenha sobrevivido, muita coisa ainda ficou. Geralmente são traiçoeiros, desconfiados e sagazes.", talentId: "sagacidade" },
-  { id: "edain-zachonitas", name: "Zachonitas", parentId: "edain", description: "Resilientes e apegados a suas tradições, os Zachos (como são chamados por seus irmãos edaínitas), lutam para sobreviver e sua família está sempre acima de tudo.", talentId: "ultimo-a-cair" },
-  { id: "haedrim", name: "Haedrim", description: "Os Haedrim foram os primeiros grupos humanos a chegarem em Erberus, com suas: armas de bronze, magia primal e adoração ao deuses monstros; eles causaram o colapso da civilização élfica, praticamente extinguindo essa espécie e tornando sua raça a única dominante do continente." },
-  { id: "haedrim-caenar", name: "Caenar", parentId: "haedrim", description: "Um povo da montanha, são conhecidos por serem persuasivos e de grande força de vontade.", talentId: "filho-das-montanhas" },
-  { id: "haedrim-galanar", name: "Galanar", parentId: "haedrim", description: "Pricipal grupo étnico do povo Haedrim, chamados de lobos, os Galanares são versáteis, engenhosos e disciplinados.", talentId: "espirito-adaptavel" },
-  { id: "haedrim-nhordjar", name: "Nhordjar", parentId: "haedrim", description: "Um povo duro e persistente, são tidos pelos sulistas como selvagens e combatentes implacáveis.", talentId: "sangue-guerreiro" },
+  { id: "edain-alanitas", name: "Alanitas", groupId: "edain", description: "Sofisticados e orgulhosos, é dito que não há como superar a soberba de um Alanita, certamente o maior grupo edaínita.", talentId: "presenca-aristocratica" },
+  { id: "edain-arshaitas", name: "Arshaitas", groupId: "edain", description: "Originários da mesma linhagem ancestral dos Guenyitas, os Arshaitas preservaram muitos dos costumes seminômades de seus antepassados. Habitando as vastas planícies de Syoux, cultivam uma forte tradição equestre e valorizam a liberdade, a autonomia e os laços de parentesco.", talentId: "cavaleiro-nato" },
+  { id: "edain-guenyitas", name: "Guenyitas", groupId: "edain", description: "Descendentes dos primeiros conquistadores edaínitas de Erberus, os Guenyitas desenvolveram uma sociedade marcada pela disciplina militar, pela devoção religiosa e pelo respeito à hierarquia. São conhecidos por sua versatilidade em combate e por sua longa tradição guerreira.", talentId: "tradicao-marcial" },
+  { id: "edain-mrozitas", name: "Mrozitas", groupId: "edain", description: "Entre os grupos edaínitas, esse é o visto com mais desconfiança, os edaín que conquistaram a região de zaphyr adotaram muitos os costumes e praticas religiosas dos Haedrim que ali viviam, embora a linhagem e tradição edaínita tenha sobrevivido, muita coisa ainda ficou. Geralmente são traiçoeiros, desconfiados e sagazes.", talentId: "sagacidade" },
+  { id: "edain-zachonitas", name: "Zachonitas", groupId: "edain", description: "Resilientes e apegados a suas tradições, os Zachos (como são chamados por seus irmãos edaínitas), lutam para sobreviver e sua família está sempre acima de tudo.", talentId: "ultimo-a-cair" },
+  { id: "haedrim-caenar", name: "Caenar", groupId: "haedrim", description: "Um povo da montanha, são conhecidos por serem persuasivos e de grande força de vontade.", talentId: "filho-das-montanhas" },
+  { id: "haedrim-galanar", name: "Galanar", groupId: "haedrim", description: "Pricipal grupo étnico do povo Haedrim, chamados de lobos, os Galanares são versáteis, engenhosos e disciplinados.", talentId: "espirito-adaptavel" },
+  { id: "haedrim-nhordjar", name: "Nhordjar", groupId: "haedrim", description: "Um povo duro e persistente, são tidos pelos sulistas como selvagens e combatentes implacáveis.", talentId: "sangue-guerreiro" },
   { id: "mestico", name: "Mestiço", description: "Vivendo entre dois mundos, mas sem pertencer verdadeiramente a nenhum deles, os Mestiços descendem de duas etnias distintas, compartilhando características de ambas. A convivência com diferentes tradições e costumes favorece sua capacidade de adaptação.", talentId: "sangue-misturado" },
 ];
 
@@ -186,8 +190,44 @@ export type TalentCatalogEntry = { name: string; description?: string };
 export const TALENT_CATALOG: readonly TalentCatalogEntry[] = [];
 
 export type RealmCatalogEntry = { id: string; name: string; description?: string };
-// The authorized sources describe a narrative Realm of Origin but do not provide a complete list.
-export const REALM_CATALOG: readonly RealmCatalogEntry[] = [];
+export const REALM_CATALOG: readonly RealmCatalogEntry[] = [
+  { id: "galard", name: "Galard" },
+  { id: "lancastilla", name: "Lancastilla" },
+  { id: "vhordalia", name: "Vhordalia" },
+  { id: "zaphyr", name: "Zaphyr" },
+  { id: "panteria", name: "Panteria" },
+  { id: "syoux", name: "Syoux" },
+  { id: "dolldurr", name: "Dolldurr" },
+  { id: "caeryon", name: "Caeryon" },
+  { id: "ilhas-negras", name: "Ilhas Negras" },
+];
+
+export type LanguageCatalogEntry = { id: string; name: string; type: "language" | "family"; memberIds: readonly string[] };
+export type DialectCatalogEntry = { id: string; name: string; languageId: string };
+
+export const LANGUAGE_CATALOG: readonly LanguageCatalogEntry[] = [
+  { id: "imperial", name: "Imperial", type: "language", memberIds: [] },
+  { id: "goedrim", name: "Goëdrim", type: "family", memberIds: ["caenori", "galanor", "njordum"] },
+  { id: "fanari", name: "Fanari", type: "family", memberIds: ["alanar", "zachonyr", "mrozhain", "guenyar"] },
+];
+
+export const DIALECT_CATALOG: readonly DialectCatalogEntry[] = [
+  { id: "caenori", name: "Caenori", languageId: "goedrim" },
+  { id: "galanor", name: "Galanor", languageId: "goedrim" },
+  { id: "njordum", name: "Njordüm", languageId: "goedrim" },
+  { id: "alanar", name: "Alanar", languageId: "fanari" },
+  { id: "zachonyr", name: "Zachonyr", languageId: "fanari" },
+  { id: "mrozhain", name: "Mrozhain", languageId: "fanari" },
+  { id: "guenyar", name: "Guenyar", languageId: "fanari" },
+];
+
+export const ADDITIONAL_LANGUAGES_BY_MIND: Readonly<Record<string, number>> = {
+  d4: 0,
+  d6: 1,
+  d8: 2,
+  d10: 3,
+  d12: 4,
+};
 
 export type TrainingCatalogEntry = { id: string; track: string; description: string; abilityIds: readonly string[] };
 export type TrainingAbilityType = "passiva" | "não especificado";

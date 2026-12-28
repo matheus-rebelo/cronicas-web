@@ -17,7 +17,7 @@ export default async function PlayerCharacterPage({ params }: { params: Promise<
   if (!result.data && !result.error) notFound();
 
   return (
-    <AppFrame title={result.data?.name || "Ficha de personagem"} description="Campos narrativos, recursos, inventário e condições autorizados para esta ficha." navigation={navigation}>
+    <AppFrame title={result.data?.name || "Ficha de personagem"} description="Consulte a ficha e edite os campos autorizados para o jogador vinculado." navigation={navigation}>
       {result.error || !result.data ? (
         <SectionCard title="Ficha indisponível" description="Não foi possível carregar uma ficha vinculada à sua conta." />
       ) : (

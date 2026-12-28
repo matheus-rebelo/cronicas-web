@@ -50,7 +50,7 @@ export function CatalogSelectField({
             value={displayValue}
             readOnly={readOnly}
             onChange={readOnly ? undefined : (event) => onFieldChange(event.target.value)}
-            className="mt-1.5 w-full rounded-md border border-[var(--border)] bg-black/20 px-3 py-2 text-sm text-[var(--foreground)] outline-none focus:border-[var(--accent)] read-only:text-[var(--muted)]"
+            className="mt-1.5 min-h-11 w-full rounded-md border border-[var(--border)] bg-black/20 px-3 py-2 text-sm text-[var(--foreground)] outline-none focus:border-[var(--accent)] focus-visible:ring-2 focus-visible:ring-[var(--accent)] read-only:text-[var(--muted)]"
           />
           <datalist id={`${id}-catalog-options`}>
             {options.map((option) => <option key={option.value} value={option.label} label={[option.group, option.description].filter(Boolean).join(" · ")} />)}
@@ -65,7 +65,7 @@ export function CatalogSelectField({
               value={selectedValue}
               disabled={readOnly}
               onChange={onChange ? (event) => { if (event.target.value !== "__manual__") onChange(event.target.value); } : undefined}
-              className="mt-1.5 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm outline-none focus:border-[var(--accent)] disabled:opacity-60"
+              className="mt-1.5 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm outline-none focus:border-[var(--accent)] focus-visible:ring-2 focus-visible:ring-[var(--accent)] disabled:opacity-60"
             >
               <option value="__manual__">{options.length ? fallbackLabel : "Catálogo sem entradas documentadas"}</option>
               {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}

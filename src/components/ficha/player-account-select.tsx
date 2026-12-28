@@ -29,7 +29,7 @@ export function PlayerAccountSelect({
           onChange={(event) => setSearch(event.target.value)}
           disabled={disabled}
           placeholder="Nome ou e-mail"
-          className="mt-1.5 w-full rounded-md border border-[var(--border)] bg-black/20 px-3 py-2 text-sm outline-none focus:border-[var(--accent)] disabled:opacity-50"
+          className="mt-1.5 min-h-11 w-full rounded-md border border-[var(--border)] bg-black/20 px-3 py-2 text-sm outline-none focus:border-[var(--accent)] focus-visible:ring-2 focus-visible:ring-[var(--accent)] disabled:opacity-50"
         />
       </label>
       <label className="block text-sm">
@@ -38,7 +38,7 @@ export function PlayerAccountSelect({
           value={value}
           disabled={disabled}
           onChange={(event) => onChange(event.target.value)}
-          className="mt-1.5 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm disabled:opacity-50"
+          className="mt-1.5 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-[var(--accent)] disabled:opacity-50"
         >
           <option value="">Sem vínculo</option>
           {filtered.map((account) => <option key={account.id} value={account.id}>{playerAccountOptionLabel(account)}</option>)}

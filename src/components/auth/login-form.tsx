@@ -17,7 +17,7 @@ export function LoginForm() {
           type="email"
           autoComplete="email"
           required
-          className="mt-2 w-full rounded-md border border-[var(--border)] bg-black/20 px-3 py-2.5 outline-none focus:border-[var(--accent)]"
+          className="mt-2 min-h-11 w-full rounded-md border border-[var(--border)] bg-black/20 px-3 py-2.5 outline-none focus:border-[var(--accent)] focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
         />
       </label>
       <label className="block text-sm" htmlFor="password">
@@ -28,7 +28,7 @@ export function LoginForm() {
           type="password"
           autoComplete="current-password"
           required
-          className="mt-2 w-full rounded-md border border-[var(--border)] bg-black/20 px-3 py-2.5 outline-none focus:border-[var(--accent)]"
+          className="mt-2 min-h-11 w-full rounded-md border border-[var(--border)] bg-black/20 px-3 py-2.5 outline-none focus:border-[var(--accent)] focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
         />
       </label>
       {state.error ? <p role="alert" className="text-sm text-red-300">{state.error}</p> : null}

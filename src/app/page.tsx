@@ -9,12 +9,12 @@ export default async function HomePage() {
 
   return (
     <>
-      <main className="mx-auto flex min-h-[calc(100vh-37px)] max-w-6xl flex-col px-5 py-8 sm:px-8 lg:px-12">
+      <main className="mx-auto flex min-h-screen max-w-6xl flex-col px-5 py-8 sm:px-8 lg:px-12">
         <header className="flex items-center justify-between border-b border-[var(--border)] pb-5">
           <Link href="/" className="text-sm font-semibold tracking-wide">
             Crônicas <span className="text-[var(--accent)]">de Erberus</span>
           </Link>
-          <Link href="/login" className="rounded-md border border-[var(--border)] px-4 py-2 text-sm hover:border-[var(--accent)]">
+          <Link href="/login" className="inline-flex min-h-11 items-center rounded-md border border-[var(--border)] px-4 py-2 text-sm hover:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">
             Acessar
           </Link>
         </header>
@@ -29,31 +29,25 @@ export default async function HomePage() {
               Um espaço privado para organizar fichas e apoiar as sessões de Crônicas de Erberus. O preenchimento e a aplicação das regras continuam nas mãos dos jogadores e do mestre.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/login" className="rounded-md bg-[var(--accent)] px-5 py-3 text-sm font-semibold text-[#17150f] hover:bg-amber-300">
-                Ir para login
-              </Link>
-              <Link href="/mestre" className="rounded-md border border-[var(--border)] px-5 py-3 text-sm hover:border-[var(--accent)]">
-                Prévia do mestre
-              </Link>
-              <Link href="/jogador" className="rounded-md border border-[var(--border)] px-5 py-3 text-sm hover:border-[var(--accent)]">
-                Prévia do jogador
+              <Link href="/login" className="rounded-md bg-[var(--accent)] px-5 py-3 text-sm font-semibold text-[#17150f] hover:bg-amber-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">
+                Entrar na aplicação
               </Link>
             </div>
-            <p className="mt-4 text-xs text-[var(--muted)]">Os painéis são demonstrações sem autenticação nem dados reais.</p>
+            <p className="mt-4 text-xs text-[var(--muted)]">Acesso privado. Novos jogadores recebem um convite do mestre.</p>
           </div>
 
           <div className="grid gap-4">
-            <SectionCard title="Área do mestre" description="Organização de fichas e informações privadas. O acesso ainda não está protegido.">
-              <p className="text-xs uppercase tracking-wider text-[var(--accent)]">Em preparação</p>
+            <SectionCard title="Painel do mestre" description="Gerencie personagens, jogadores, convites e vínculos de fichas.">
+              <p className="text-sm text-[var(--muted)]">Criação e manutenção de PJs e NPCs.</p>
             </SectionCard>
-            <SectionCard title="Área do jogador" description="Consulta de personagens vinculados, conforme permissões a serem aprovadas.">
-              <p className="text-xs uppercase tracking-wider text-[var(--accent)]">Em preparação</p>
+            <SectionCard title="Painel do jogador" description="Acesse personagens disponibilizados pelo mestre e atualize os campos autorizados.">
+              <p className="text-sm text-[var(--muted)]">As fichas ficam restritas às contas vinculadas.</p>
             </SectionCard>
           </div>
         </section>
 
         <footer className="border-t border-[var(--border)] pt-4 text-xs text-[var(--muted)]">
-          Interface inicial · dados e autenticação ainda não conectados
+          Fichas, personagens e histórias em um espaço privado para a mesa.
         </footer>
       </main>
     </>

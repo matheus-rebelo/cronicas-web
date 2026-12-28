@@ -109,12 +109,12 @@ export function PlayerManagementPanel({ players, unassignedCharacters }: PlayerD
         <p className="mt-1 text-sm text-[var(--muted)]">O convite é enviado por e-mail. A conta criada pelo fluxo de convite recebe papel de jogador.</p>
         <form action={inviteFormAction} className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
           <label className="block text-sm">Nome para exibição (opcional)
-            <input name="displayName" maxLength={120} autoComplete="name" className="mt-1.5 w-full rounded-md border border-[var(--border)] bg-black/20 px-3 py-2 text-sm focus:border-[var(--accent)]" />
+            <input name="displayName" maxLength={120} autoComplete="name" className="mt-1.5 min-h-11 w-full rounded-md border border-[var(--border)] bg-black/20 px-3 py-2 text-sm focus:border-[var(--accent)] focus-visible:ring-2 focus-visible:ring-[var(--accent)]" />
           </label>
           <label className="block text-sm">E-mail
-            <input name="email" type="email" autoComplete="email" required maxLength={254} className="mt-1.5 w-full rounded-md border border-[var(--border)] bg-black/20 px-3 py-2 text-sm focus:border-[var(--accent)]" />
+            <input name="email" type="email" autoComplete="email" required maxLength={254} className="mt-1.5 min-h-11 w-full rounded-md border border-[var(--border)] bg-black/20 px-3 py-2 text-sm focus:border-[var(--accent)] focus-visible:ring-2 focus-visible:ring-[var(--accent)]" />
           </label>
-          <button type="submit" disabled={invitePending} className="rounded-md bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-[#17150f] hover:bg-amber-300 disabled:cursor-wait disabled:opacity-60">{invitePending ? "Enviando…" : "Enviar convite"}</button>
+          <button type="submit" disabled={invitePending} className="min-h-11 rounded-md bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-[#17150f] hover:bg-amber-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:cursor-wait disabled:opacity-60">{invitePending ? "Enviando…" : "Enviar convite"}</button>
         </form>
         {inviteState.error ? <p role="alert" className="mt-3 text-sm text-red-300">{inviteState.error}</p> : null}
         {inviteState.message ? <p role="status" className="mt-3 text-sm text-emerald-200">{inviteState.message}</p> : null}
@@ -130,7 +130,7 @@ export function PlayerManagementPanel({ players, unassignedCharacters }: PlayerD
             <p className="mt-1 text-xs text-[var(--muted)]">E-mails são exibidos somente nesta área autenticada do mestre.</p>
           </div>
           <label className="block w-full text-sm sm:max-w-sm">Pesquisar por nome ou e-mail
-            <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} className="mt-1.5 w-full rounded-md border border-[var(--border)] bg-black/20 px-3 py-2 text-sm focus:border-[var(--accent)]" />
+            <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} className="mt-1.5 min-h-11 w-full rounded-md border border-[var(--border)] bg-black/20 px-3 py-2 text-sm focus:border-[var(--accent)] focus-visible:ring-2 focus-visible:ring-[var(--accent)]" />
           </label>
         </div>
 
@@ -142,9 +142,9 @@ export function PlayerManagementPanel({ players, unassignedCharacters }: PlayerD
               <div className="min-w-0">
                 {editingNameFor === player.id ? (
                   <form onSubmit={(event) => { event.preventDefault(); void saveDisplayName(player.id); }} className="flex flex-wrap items-center gap-2">
-                    <input value={nameDraft} onChange={(event) => setNameDraft(event.target.value)} maxLength={120} autoFocus aria-label="Nome de exibição" className="min-w-40 rounded-md border border-[var(--border)] bg-black/20 px-2 py-1.5 text-sm" />
-                    <button type="submit" disabled={namePending} className="text-xs text-[var(--accent)] disabled:opacity-50">{namePending ? "Salvando…" : "Salvar"}</button>
-                    <button type="button" disabled={namePending} onClick={() => setEditingNameFor(null)} className="text-xs text-[var(--muted)]">Cancelar</button>
+                    <input value={nameDraft} onChange={(event) => setNameDraft(event.target.value)} maxLength={120} autoFocus aria-label="Nome de exibição" className="min-h-11 min-w-40 rounded-md border border-[var(--border)] bg-black/20 px-2 py-1.5 text-sm focus-visible:ring-2 focus-visible:ring-[var(--accent)]" />
+                    <button type="submit" disabled={namePending} className="min-h-11 px-2 text-xs text-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:opacity-50">{namePending ? "Salvando…" : "Salvar"}</button>
+                    <button type="button" disabled={namePending} onClick={() => setEditingNameFor(null)} className="min-h-11 px-2 text-xs text-[var(--muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">Cancelar</button>
                   </form>
                 ) : (
                   <div className="flex items-center gap-2">
@@ -154,7 +154,7 @@ export function PlayerManagementPanel({ players, unassignedCharacters }: PlayerD
                       setEditingNameFor(player.id);
                       setError(null);
                       setMessage(null);
-                    }} className="rounded px-1.5 py-1 text-xs text-[var(--muted)] hover:text-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-40" aria-label={`Editar nome de exibição de ${player.displayName || player.email || "jogador"}`} title="Editar nome de exibição">Editar nome</button>
+                    }} className="min-h-11 rounded px-2 py-1 text-xs text-[var(--muted)] hover:text-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-40" aria-label={`Editar nome de exibição de ${player.displayName || player.email || "jogador"}`} title="Editar nome de exibição">Editar nome</button>
                   </div>
                 )}
                 <p className="mt-1 break-all text-xs text-[var(--muted)]">{player.email ?? "E-mail indisponível"}</p>

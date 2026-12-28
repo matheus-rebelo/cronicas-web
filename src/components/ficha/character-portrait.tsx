@@ -50,7 +50,13 @@ export const CharacterPortrait = forwardRef<CharacterPortraitHandle, CharacterPo
   const [stagedFile, setStagedFile] = useState<File | null>(null);
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedbackIsError, setFeedbackIsError] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);
+
+  const showFeedback = useCallback((message: string | null, isError = false) => {
+    setFeedback(message);
+    setFeedbackIsError(isError);
+  }, []);
 
   useEffect(() => () => {
     if (localPreview) URL.revokeObjectURL(localPreview);
@@ -58,12 +64,12 @@ export const CharacterPortrait = forwardRef<CharacterPortraitHandle, CharacterPo
 
   const upload = useCallback(async (file: File, targetCharacterId: string): Promise<boolean> => {
     setPending(true);
-    setFeedback(null);
+    showFeedback(null);
     let success = false;
     try {
       const inspected = await inspectImage(file);
       if ("error" in inspected) {
-        setFeedback(inspected.error);
+        showFeedback(inspected.error, true);
         return false;
       }
       setStagedFile(null);
@@ -71,14 +77,14 @@ export const CharacterPortrait = forwardRef<CharacterPortraitHandle, CharacterPo
 
       const access = await checkCharacterPortraitAccess(targetCharacterId);
       if (!access.ok) {
-        setFeedback(access.error);
+        showFeedback(access.error, true);
         return false;
       }
 
       const supabase = createClient();
       const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
       if (claimsError || claimsData?.claims?.sub !== access.profileId) {
-        setFeedback("Sua sessão não está válida no navegador. Entre novamente e tente de novo.");
+        showFeedback("Não foi possível confirmar seu acesso. Atualize a página e tente novamente.", true);
         return false;
       }
 
@@ -100,14 +106,14 @@ export const CharacterPortrait = forwardRef<CharacterPortraitHandle, CharacterPo
             contentType: inspected.contentType,
           });
         }
-        setFeedback("Não foi possível enviar a imagem. Confirme sua sessão e o acesso à ficha.");
+        showFeedback("Não foi possível enviar o retrato. Confira sua conexão e tente novamente.", true);
         return false;
       }
 
       const saved = await saveCharacterPortrait({ id: targetCharacterId, path: objectPath });
       if (!saved.ok) {
         if (!hadPreviousObject) await supabase.storage.from(BUCKET).remove([objectPath]);
-        setFeedback(saved.error);
+        showFeedback(saved.error, true);
         return false;
       }
 
@@ -115,17 +121,17 @@ export const CharacterPortrait = forwardRef<CharacterPortraitHandle, CharacterPo
       setLocalPreview(URL.createObjectURL(file));
       setCurrentPath(objectPath);
       setStagedFile(null);
-      setFeedback("Retrato salvo.");
+      showFeedback("Retrato salvo.");
       success = true;
       return true;
     } catch {
-      setFeedback("Não foi possível enviar o retrato. Tente novamente.");
+      showFeedback("Não foi possível enviar o retrato. Tente novamente.", true);
       return false;
     } finally {
       setPending(false);
       onUploadSettled?.(targetCharacterId, success);
     }
-  }, [currentPath, localPreview, onStagedFileChange, onUploadSettled]);
+  }, [currentPath, localPreview, onStagedFileChange, onUploadSettled, showFeedback]);
 
   useImperativeHandle(ref, () => ({
     uploadStaged: async (targetCharacterId) => stagedFile ? upload(stagedFile, targetCharacterId) : false,
@@ -141,19 +147,19 @@ export const CharacterPortrait = forwardRef<CharacterPortraitHandle, CharacterPo
     const hadStagedFile = stagedFile !== null;
     onStagedFileChange?.(true);
     setPending(true);
-    setFeedback(null);
+    showFeedback(null);
     const inspected = await inspectImage(file);
     setPending(false);
     if ("error" in inspected) {
       onStagedFileChange?.(hadStagedFile);
-      setFeedback(inspected.error);
+      showFeedback(inspected.error, true);
       return;
     }
 
     if (localPreview) URL.revokeObjectURL(localPreview);
     setLocalPreview(URL.createObjectURL(file));
     setStagedFile(file);
-    setFeedback("Retrato selecionado. Será enviado ao salvar a ficha.");
+    showFeedback("Retrato selecionado. Será enviado ao salvar a ficha.");
   }
 
   async function remove() {
@@ -162,23 +168,23 @@ export const CharacterPortrait = forwardRef<CharacterPortraitHandle, CharacterPo
       setLocalPreview(null);
       setStagedFile(null);
       onStagedFileChange?.(false);
-      setFeedback("Seleção de retrato removida.");
+      showFeedback("Seleção de retrato removida.");
       return;
     }
     if (!characterId || !window.confirm("Remover o retrato desta ficha?")) return;
     setPending(true);
-    setFeedback(null);
+    showFeedback(null);
     try {
       const supabase = createClient();
       const { error: storageError } = await supabase.storage.from(BUCKET).remove([currentPath]);
       if (storageError) {
-        setFeedback("Não foi possível remover o arquivo de retrato.");
+        showFeedback("Não foi possível remover o arquivo de retrato.", true);
         return;
       }
 
       const saved = await saveCharacterPortrait({ id: characterId, path: null });
       if (!saved.ok) {
-        setFeedback("O arquivo foi removido, mas a referência da ficha não foi atualizada. Recarregue e tente remover novamente.");
+        showFeedback("O arquivo foi removido, mas a referência da ficha não foi atualizada. Recarregue e tente remover novamente.", true);
         return;
       }
       if (localPreview) URL.revokeObjectURL(localPreview);
@@ -187,9 +193,9 @@ export const CharacterPortrait = forwardRef<CharacterPortraitHandle, CharacterPo
       setCurrentPath(null);
       setCurrentUrl(null);
       onStagedFileChange?.(false);
-      setFeedback("Retrato removido.");
+      showFeedback("Retrato removido.");
     } catch {
-      setFeedback("Não foi possível remover o retrato.");
+      showFeedback("Não foi possível remover o retrato.", true);
     } finally {
       setPending(false);
     }
@@ -237,7 +243,7 @@ export const CharacterPortrait = forwardRef<CharacterPortraitHandle, CharacterPo
           </dl> : null}
 
           <div className="flex flex-wrap items-center gap-2">
-            <label className={`inline-flex cursor-pointer items-center rounded-md border border-[var(--border)] px-3 py-2 text-sm hover:border-[var(--accent)] ${pending ? "cursor-not-allowed opacity-50" : ""}`}>
+            <label className={`inline-flex min-h-11 cursor-pointer items-center rounded-md border border-[var(--border)] px-3 py-2 text-sm hover:border-[var(--accent)] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--accent)] ${pending ? "cursor-not-allowed opacity-50" : ""}`}>
               {pending ? "Enviando…" : stagedFile && !characterId ? "Retrato selecionado" : currentPath ? "Substituir retrato" : "Adicionar retrato"}
               <input
                 type="file"
@@ -250,12 +256,12 @@ export const CharacterPortrait = forwardRef<CharacterPortraitHandle, CharacterPo
                 }}
               />
             </label>
-            {currentPath || stagedFile || localPreview ? <button type="button" disabled={pending} onClick={() => void remove()} className="rounded-md px-3 py-2 text-sm text-red-300 hover:bg-red-950/30 disabled:opacity-50">Remover</button> : null}
+            {currentPath || stagedFile || localPreview ? <button type="button" disabled={pending} onClick={() => void remove()} className="min-h-11 rounded-md px-3 py-2 text-sm text-red-300 hover:bg-red-950/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:opacity-50">Remover</button> : null}
             <span className="text-xs text-[var(--muted)]">JPEG, PNG ou WebP · até 5 MB</span>
           </div>
           {!characterId && !stagedFile ? <p className="text-xs text-[var(--muted)]">Você pode selecionar agora; o envio ocorre depois que a ficha for salva.</p> : null}
           {stagedFile && !characterId ? <p className="text-xs text-[var(--muted)]">A imagem está selecionada localmente e será enviada ao salvar a ficha.</p> : null}
-          {feedback ? <p role="status" className="text-xs text-[var(--muted)]">{feedback}</p> : null}
+          {feedback ? <p role={feedbackIsError ? "alert" : "status"} className={`text-xs ${feedbackIsError ? "text-red-300" : "text-emerald-200"}`}>{feedback}</p> : null}
         </div>
       </div>
 

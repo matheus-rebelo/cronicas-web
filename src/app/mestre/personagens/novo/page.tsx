@@ -16,7 +16,7 @@ export default async function NewCharacterPage() {
   const playerOptions = await listPlayerProfiles();
 
   return (
-    <AppFrame title="Criar personagem" description="Preencha os valores manualmente. Mecânicas e compatibilidades não são calculadas nem validadas." navigation={navigation}>
+    <AppFrame title="Criar personagem" description="Preencha a ficha manualmente. Os campos não calculam regras ou efeitos automaticamente." navigation={navigation}>
       <CharacterEditor initial={emptyCharacterEditorValue} mode="mestre" playerOptions={playerOptions} />
     </AppFrame>
   );

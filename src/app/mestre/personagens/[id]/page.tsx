@@ -25,7 +25,7 @@ export default async function MasterCharacterPage({ params }: { params: Promise<
   return (
     <AppFrame title={result.data?.name || "Ficha de personagem"} description="Dados manuais; nenhum cálculo ou compatibilidade mecânica é aplicado." navigation={navigation}>
       {result.error || !result.data ? (
-        <SectionCard title="Falha ao carregar" description="Não foi possível carregar a ficha. Confirme se as migrations estão aplicadas e tente novamente." />
+        <SectionCard title="Não foi possível carregar" description="A ficha está temporariamente indisponível. Tente novamente." />
       ) : (
         <CharacterEditor key={result.data.id} initial={result.data} mode="mestre" playerOptions={playerOptions} />
       )}

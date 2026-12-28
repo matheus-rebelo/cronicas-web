@@ -47,8 +47,8 @@ export function InventoryItemCard({
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs">
           <span className="tabular-nums">Qtd. {item.quantity || "—"}</span>
           <span className="tabular-nums">Durabilidade {item.durabilityCurrent || "—"}/{item.durabilityMax || "—"}</span>
-          <label className="flex items-center gap-1.5"><input type="checkbox" checked={item.isEquipped} onChange={(event) => onUpdate(index, "isEquipped", event.target.checked)} /> Equipado</label>
-          <button type="button" onClick={() => onRemove(index)} className="text-red-300 hover:text-red-200">Remover</button>
+          <label className="inline-flex min-h-11 items-center gap-2"><input className="h-4 w-4" type="checkbox" checked={item.isEquipped} onChange={(event) => onUpdate(index, "isEquipped", event.target.checked)} /> Equipado</label>
+          <button type="button" onClick={() => onRemove(index)} className="min-h-11 px-2 text-red-300 hover:text-red-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">Remover</button>
         </div>
       </div>
       <details className="mt-2 border-t border-[var(--border)] pt-2">
@@ -57,7 +57,7 @@ export function InventoryItemCard({
           {official ? (
             <div className="space-y-2">
               <FormField id={`inventory-name-${index}`} label="Registro do catálogo" value={official.name} readOnly />
-              <button type="button" onClick={() => onEditCatalog(index)} className="rounded-md border border-[var(--border)] px-3 py-2 text-xs hover:border-[var(--accent)]">Alterar pelo catálogo</button>
+              <button type="button" onClick={() => onEditCatalog(index)} className="min-h-11 rounded-md border border-[var(--border)] px-3 py-2 text-xs hover:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">Alterar pelo catálogo</button>
             </div>
           ) : (
             <>

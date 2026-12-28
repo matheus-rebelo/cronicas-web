@@ -12,7 +12,7 @@ type FormFieldProps = {
 };
 
 const controlClass =
-  "mt-1.5 w-full rounded-md border border-[var(--border)] bg-black/20 px-3 py-2 text-sm text-[var(--foreground)] outline-none focus:border-[var(--accent)] read-only:text-[var(--muted)] tabular-nums";
+  "mt-1.5 min-h-11 w-full rounded-md border border-[var(--border)] bg-black/20 px-3 py-2 text-sm text-[var(--foreground)] outline-none focus:border-[var(--accent)] focus-visible:ring-2 focus-visible:ring-[var(--accent)] read-only:text-[var(--muted)] tabular-nums";
 
 export function FormField({ id, label, value, onChange, multiline = false, readOnly = false, inputMode = "text", helpText }: FormFieldProps) {
   return (

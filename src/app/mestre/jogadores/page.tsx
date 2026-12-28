@@ -23,7 +23,7 @@ export default async function PlayersPage() {
 
   return <AppFrame title="Jogadores" description="Convites, contas e vínculos de PJ. Operações administrativas são verificadas no servidor." navigation={navigation}>
     {directory ? <PlayerManagementPanel {...directory} /> : (
-      <SectionCard title="Falha ao carregar jogadores" description="Não foi possível consultar a lista. Verifique a configuração administrativa do Supabase no servidor." />
+      <SectionCard title="Jogadores indisponíveis" description="Não foi possível carregar a lista agora. Tente novamente mais tarde." />
     )}
     </AppFrame>;
 }

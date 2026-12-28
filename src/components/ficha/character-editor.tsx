@@ -107,10 +107,14 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
   const [savedSnapshot, setSavedSnapshot] = useState(() => JSON.stringify(initial));
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedbackIsError, setFeedbackIsError] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [portraitQueued, setPortraitQueued] = useState(false);
   const [savedNewCharacterId, setSavedNewCharacterId] = useState<string | null>(null);
   const portraitRef = useRef<CharacterPortraitHandle>(null);
+  const savingRef = useRef(false);
+  const approvedNavigationRef = useRef(false);
+  const approvedHistoryLeaveRef = useRef(false);
   const [equipmentPicker, setEquipmentPicker] = useState<{ section: InventorySectionKey | "all"; itemIndex: number | null; category?: string } | null>(null);
   const [inventorySearch, setInventorySearch] = useState("");
   const [inventoryCategoryFilter, setInventoryCategoryFilter] = useState("all");
@@ -125,11 +129,72 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
   useEffect(() => {
     if (!dirty) return;
     const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
+      if (approvedNavigationRef.current) {
+        approvedNavigationRef.current = false;
+        return;
+      }
       event.preventDefault();
       event.returnValue = "";
     };
+    const approveNavigation = () => {
+      approvedNavigationRef.current = true;
+      window.setTimeout(() => { approvedNavigationRef.current = false; }, 1000);
+    };
+    const confirmLinkNavigation = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if (!(event.target instanceof Element)) return;
+      const anchor = event.target.closest<HTMLAnchorElement>("a[href]");
+      if (!anchor || anchor.target === "_blank" || anchor.hasAttribute("download")) return;
+      if (new URL(anchor.href).href === window.location.href) return;
+      if (window.confirm("Há alterações não salvas nesta ficha. Deseja sair sem salvá-las?")) {
+        approveNavigation();
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+    };
+    const confirmFormNavigation = (event: SubmitEvent) => {
+      if (!(event.target instanceof HTMLFormElement) || event.target.dataset.characterEditor === "true") return;
+      if (window.confirm("Há alterações não salvas nesta ficha. Deseja sair sem salvá-las?")) {
+        approveNavigation();
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+    };
+    const guardState = {
+      ...(typeof window.history.state === "object" && window.history.state !== null ? window.history.state : {}),
+      characterEditorUnsavedGuard: true,
+    };
+    window.history.pushState(guardState, "", window.location.href);
+    const confirmHistoryNavigation = () => {
+      if (approvedHistoryLeaveRef.current) {
+        approvedHistoryLeaveRef.current = false;
+        return;
+      }
+      if (window.confirm("Há alterações não salvas nesta ficha. Deseja sair sem salvá-las?")) {
+        approvedHistoryLeaveRef.current = true;
+        approveNavigation();
+        window.history.back();
+        return;
+      }
+      window.history.pushState(guardState, "", window.location.href);
+    };
     window.addEventListener("beforeunload", warnBeforeLeaving);
-    return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
+    window.addEventListener("popstate", confirmHistoryNavigation);
+    document.addEventListener("click", confirmLinkNavigation, true);
+    document.addEventListener("submit", confirmFormNavigation, true);
+    return () => {
+      window.removeEventListener("beforeunload", warnBeforeLeaving);
+      window.removeEventListener("popstate", confirmHistoryNavigation);
+      document.removeEventListener("click", confirmLinkNavigation, true);
+      document.removeEventListener("submit", confirmFormNavigation, true);
+      if (window.history.state?.characterEditorUnsavedGuard === true) {
+        window.history.back();
+      }
+    };
   }, [dirty]);
 
   function setTop<K extends "name" | "age" | "characterType" | "status" | "playerId">(key: K, value: CharacterEditorValue[K]) {
@@ -255,14 +320,18 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
   }
 
   async function save() {
+    if (savingRef.current) return;
+    savingRef.current = true;
     setPending(true);
     setFeedback(null);
+    setFeedbackIsError(false);
     try {
       const result = isMaster
         ? await saveMasterCharacter(form)
         : await savePlayerCharacter({ id: form.id, data: { playerData: form.playerData, items: form.items, conditions: form.conditions } });
       if (!result.ok) {
         setFeedback(result.error);
+        setFeedbackIsError(true);
         return;
       }
 
@@ -279,6 +348,7 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
         } else {
           setSavedNewCharacterId(result.id);
           setFeedback("Ficha salva. O retrato não foi enviado; você pode tentar novamente ou abrir a ficha.");
+          setFeedbackIsError(true);
         }
       } else if (creatingCharacter) {
         setSavedNewCharacterId(null);
@@ -288,25 +358,31 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
       }
     } catch {
       setFeedback("Não foi possível salvar. Verifique a conexão e tente novamente.");
+      setFeedbackIsError(true);
     } finally {
+      savingRef.current = false;
       setPending(false);
     }
   }
 
   async function duplicate() {
+    if (dirty && !window.confirm("Há alterações não salvas. A cópia será criada a partir da última versão salva e as alterações atuais serão descartadas ao abrir a cópia. Continuar?")) return;
     if (!form.id || !window.confirm("Criar uma ficha independente sem vínculo com jogador?")) return;
     setPending(true);
     setFeedback(null);
+    setFeedbackIsError(false);
     try {
       const result = await duplicateMasterCharacter(form.id);
       if (!result.ok) {
         setFeedback(result.error);
+        setFeedbackIsError(true);
         return;
       }
       router.push(`/mestre/personagens/${result.id}`);
       router.refresh();
     } catch {
       setFeedback("Não foi possível duplicar a ficha.");
+      setFeedbackIsError(true);
     } finally {
       setPending(false);
     }
@@ -316,37 +392,50 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
     if (!form.id) return;
     setPending(true);
     setFeedback(null);
+    setFeedbackIsError(false);
     try {
       const result = status === "arquivado"
         ? await archiveMasterCharacter(form.id)
         : await restoreMasterCharacter(form.id);
       setFeedback(result.ok ? (status === "arquivado" ? "Ficha arquivada." : "Ficha restaurada.") : result.error);
+      setFeedbackIsError(!result.ok);
       if (result.ok) {
-        setForm((current) => ({ ...current, status }));
-        setSavedSnapshot(JSON.stringify({ ...form, status }));
+        const updatedForm = { ...form, status };
+        setForm(updatedForm);
+        setSavedSnapshot((snapshot) => {
+          try {
+            return JSON.stringify({ ...(JSON.parse(snapshot) as CharacterEditorValue), status });
+          } catch {
+            return JSON.stringify(updatedForm);
+          }
+        });
         router.refresh();
       }
     } catch {
       setFeedback("Não foi possível atualizar o estado da ficha.");
+      setFeedbackIsError(true);
     } finally {
       setPending(false);
     }
   }
 
   async function remove() {
-    if (!form.id || !window.confirm(`Excluir definitivamente “${form.name || "ficha sem nome"}” e seus dados relacionados?`)) return;
+    if (!form.id || !window.confirm(`Excluir definitivamente “${form.name || "ficha sem nome"}” e seus dados relacionados?${dirty ? " Há alterações não salvas que também serão descartadas." : ""}`)) return;
     setPending(true);
     setFeedback(null);
+    setFeedbackIsError(false);
     try {
       const result = await deleteMasterCharacter({ id: form.id, confirmation: "EXCLUIR" });
       if (!result.ok) {
         setFeedback(result.error);
+        setFeedbackIsError(true);
         return;
       }
       router.replace("/mestre/personagens");
       router.refresh();
     } catch {
       setFeedback("Não foi possível excluir a ficha.");
+      setFeedbackIsError(true);
     } finally {
       setPending(false);
     }
@@ -410,9 +499,9 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
 
   return (
     <div className={guideOpen ? "grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(340px,0.8fr)]" : "block"}>
-    <form onSubmit={(event) => { event.preventDefault(); void save(); }} className="space-y-5">
+    <form data-character-editor="true" onSubmit={(event) => { event.preventDefault(); void save(); }} className="space-y-5">
       <div className="flex justify-end">
-        <button type="button" aria-expanded={guideOpen} onClick={() => setGuideOpen((open) => !open)} className="rounded-md border border-[var(--border)] px-3 py-2 text-sm text-[var(--accent)] hover:border-[var(--accent)]">
+        <button type="button" aria-expanded={guideOpen} onClick={() => setGuideOpen((open) => !open)} className="min-h-11 rounded-md border border-[var(--border)] px-3 py-2 text-sm text-[var(--accent)] hover:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">
           {guideOpen ? "Ocultar guia de criação" : "Guia de Criação"}
         </button>
       </div>
@@ -670,7 +759,7 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
             <FormField key={key} id={`narrative-${key}`} label={label} value={form.playerData[key]} multiline onChange={(value) => setPlayerData(key, value)} />
           ))}
           <div className="sm:col-span-2">
-            <CatalogSelectField id="realm-origin" label="Reino de formação / procedência" value={form.playerData.realmOrigin} options={realmOptions} onChange={(value) => setPlayerData("realmOrigin", value)} helpText="Preenchimento manual; não há concessões ou efeitos automáticos. O catálogo oficial de reinos de formação ainda não foi fornecido." />
+            <CatalogSelectField id="realm-origin" label="Reino de formação / procedência" value={form.playerData.realmOrigin} options={realmOptions} onChange={(value) => setPlayerData("realmOrigin", value)} helpText="Registro manual, sem efeitos automáticos." />
           </div>
         </div>
       </SectionCard>
@@ -695,7 +784,7 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
         <div className="space-y-3">
           {itemsBySection.weapons.map(({ item, index }) => <InventoryItemCard key={`${item.itemName}-${index}`} item={item} index={index} onUpdate={updateItem} onRemove={removeInventoryItem} onEditCatalog={(itemIndex) => setEquipmentPicker({ section: "all", itemIndex })} />)}
           {itemsBySection.weapons.length === 0 ? <p className="text-sm text-[var(--muted)]">Nenhuma arma registrada.</p> : null}
-          <button type="button" onClick={() => setEquipmentPicker({ section: "weapons", itemIndex: null })} className="rounded-md border border-[var(--border)] px-3 py-2 text-sm hover:border-[var(--accent)]">Adicionar arma</button>
+          <button type="button" onClick={() => setEquipmentPicker({ section: "weapons", itemIndex: null })} className="min-h-11 rounded-md border border-[var(--border)] px-3 py-2 text-sm hover:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">Adicionar arma</button>
         </div>
       </SectionCard>
 
@@ -704,8 +793,8 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
           {itemsBySection.defense.map(({ item, index }) => <InventoryItemCard key={`${item.itemName}-${index}`} item={item} index={index} onUpdate={updateItem} onRemove={removeInventoryItem} onEditCatalog={(itemIndex) => setEquipmentPicker({ section: "all", itemIndex })} />)}
           {itemsBySection.defense.length === 0 ? <p className="text-sm text-[var(--muted)]">Nenhuma armadura ou escudo registrado.</p> : null}
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => setEquipmentPicker({ section: "defense", itemIndex: null, category: "Armaduras" })} className="rounded-md border border-[var(--border)] px-3 py-2 text-sm hover:border-[var(--accent)]">Adicionar armadura</button>
-            <button type="button" onClick={() => setEquipmentPicker({ section: "defense", itemIndex: null, category: "Escudos" })} className="rounded-md border border-[var(--border)] px-3 py-2 text-sm hover:border-[var(--accent)]">Adicionar escudo</button>
+            <button type="button" onClick={() => setEquipmentPicker({ section: "defense", itemIndex: null, category: "Armaduras" })} className="min-h-11 rounded-md border border-[var(--border)] px-3 py-2 text-sm hover:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">Adicionar armadura</button>
+            <button type="button" onClick={() => setEquipmentPicker({ section: "defense", itemIndex: null, category: "Escudos" })} className="min-h-11 rounded-md border border-[var(--border)] px-3 py-2 text-sm hover:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">Adicionar escudo</button>
           </div>
           <details className="rounded-md border border-[var(--border)] px-3 py-2">
             <summary className="cursor-pointer text-xs text-[var(--muted)]">Consultar referência de proteção e reparos</summary>
@@ -735,7 +824,7 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
             {itemsBySection.inventory.length === 0 ? <p className="text-sm text-[var(--muted)]">Nenhum item no inventário.</p> : null}
             {itemsBySection.inventory.length > 0 && visibleInventoryItems.length === 0 ? <p className="text-sm text-[var(--muted)]">Nenhum item corresponde à pesquisa ou categoria selecionada.</p> : null}
           </div>
-          <button type="button" onClick={() => setEquipmentPicker({ section: "inventory", itemIndex: null })} className="rounded-md border border-[var(--border)] px-3 py-2 text-sm hover:border-[var(--accent)]">Adicionar item ao inventário</button>
+          <button type="button" onClick={() => setEquipmentPicker({ section: "inventory", itemIndex: null })} className="min-h-11 rounded-md border border-[var(--border)] px-3 py-2 text-sm hover:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">Adicionar item ao inventário</button>
         </div>
       </SectionCard>
 
@@ -759,10 +848,10 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
               <CatalogSelectField id={`condition-name-${index}`} label="Condição" value={condition.conditionName} options={conditionOptions} onChange={(value) => updateCondition(index, "conditionName", value)} helpText="Seleção e efeitos são registros consultáveis. A ficha não aplica condições ou efeitos automaticamente." />
               <FormField id={`condition-intensity-${index}`} label="Intensidade / nível (manual)" value={condition.intensity} onChange={(value) => updateCondition(index, "intensity", value)} helpText="Consulte as intensidades documentadas; o campo permanece livre e não valida efeitos." />
               <FormField id={`condition-details-${index}`} label="Detalhes" value={condition.details} onChange={(value) => updateCondition(index, "details", value)} />
-              <button type="button" onClick={() => setForm((current) => ({ ...current, conditions: current.conditions.filter((_, conditionIndex) => conditionIndex !== index) }))} className="text-left text-sm text-red-300 hover:text-red-200">Remover condição</button>
+              <button type="button" onClick={() => setForm((current) => ({ ...current, conditions: current.conditions.filter((_, conditionIndex) => conditionIndex !== index) }))} className="min-h-11 text-left text-sm text-red-300 hover:text-red-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">Remover condição</button>
             </div>
           ))}
-          <button type="button" onClick={() => setForm((current) => ({ ...current, conditions: [...current.conditions, { conditionName: "", intensity: "", details: "" }] }))} className="rounded-md border border-[var(--border)] px-3 py-2 text-sm hover:border-[var(--accent)]">Adicionar condição</button>
+          <button type="button" onClick={() => setForm((current) => ({ ...current, conditions: [...current.conditions, { conditionName: "", intensity: "", details: "" }] }))} className="min-h-11 rounded-md border border-[var(--border)] px-3 py-2 text-sm hover:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">Adicionar condição</button>
           <details className="rounded-md border border-[var(--border)] px-3 py-2 text-xs">
             <summary className="cursor-pointer text-[var(--muted)]">Consultar regras gerais das condições</summary>
             <ul className="mt-2 list-inside list-disc space-y-1 text-[var(--muted)]">{CONDITION_GENERAL_RULES.map((rule) => <li key={rule}>{rule}</li>)}</ul>
@@ -778,13 +867,11 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
       ) : null}
 
       <div className="sticky bottom-0 z-10 -mx-5 flex flex-wrap items-center gap-3 border-t border-[var(--border)] bg-[var(--background)]/95 px-5 py-4 backdrop-blur sm:-mx-8 sm:px-8 lg:-mx-12 lg:px-12">
-        <button type="submit" disabled={pending} className="rounded-md bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[#17150f] hover:bg-amber-300 disabled:opacity-60">
+        <button type="submit" disabled={pending} className="min-h-11 rounded-md bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[#17150f] hover:bg-amber-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:opacity-60">
           {pending ? "Salvando…" : "Salvar alterações"}
         </button>
-        <span className={`text-xs ${dirty ? "text-amber-200" : "text-[var(--muted)]"}`} aria-live="polite">
-          {dirty ? "Há alterações não salvas." : feedback ?? "Sem alterações pendentes."}
-        </span>
-        {feedback && dirty ? <span role="status" className="text-xs text-red-300">{feedback}</span> : null}
+        {dirty ? <span className="text-xs text-amber-200" aria-live="polite">Há alterações não salvas.</span> : !feedback ? <span className="text-xs text-[var(--muted)]" aria-live="polite">Sem alterações pendentes.</span> : null}
+        {feedback ? <span role={feedbackIsError ? "alert" : "status"} className={`text-xs ${feedbackIsError ? "text-red-300" : "text-emerald-200"}`}>{feedback}</span> : null}
         {savedNewCharacterId ? <button type="button" onClick={() => { const id = savedNewCharacterId; setSavedNewCharacterId(null); router.replace(`/mestre/personagens/${id}`); }} className="rounded-md border border-[var(--border)] px-3 py-2 text-xs text-[var(--accent)] hover:border-[var(--accent)]">Abrir ficha salva</button> : null}
         {isMaster && form.id ? (
           <div className="ml-auto flex flex-wrap gap-2">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ADDITIONAL_LANGUAGES_BY_MIND, ARMOR_CATALOG_RULES, ATTRIBUTE_CATALOG, CONDITION_CATALOG, CONDITION_GENERAL_RULES, DEFENSE_AND_MOVEMENT_BY_AGILITY, DIALECT_CATALOG, DIE_CATALOG, ETHNIC_GROUP_CATALOG, ETHNICITY_CATALOG, ETHNIC_TALENT_CATALOG, findCatalogEntryByIdOrName, LANGUAGE_CATALOG, learningSkillCatalog, LEARNING_DICE_BY_MIND, ORIGIN_CATALOG, PROFILE_CATALOG, REALM_CATALOG, SERVICE_CATALOG, SHIELD_CATALOG_RULES, SKILL_CATALOG, TRAINING_ABILITY_CATALOG, TRAINING_CATALOG } from "@/data/rpg-catalogs";
 import {
@@ -14,7 +14,7 @@ import { savePlayerCharacter } from "@/app/jogador/personagens/actions";
 import { CatalogEntryList } from "@/components/ficha/catalog-entry-list";
 import { CatalogSelectField, type CatalogOption } from "@/components/ficha/catalog-select-field";
 import { CreationGuide } from "@/components/ficha/creation-guide";
-import { CharacterPortrait } from "@/components/ficha/character-portrait";
+import { CharacterPortrait, type CharacterPortraitHandle } from "@/components/ficha/character-portrait";
 import { AttributeDicePool, DiceReferencePool, DieSelector } from "@/components/ficha/die-selector";
 import { FormField } from "@/components/ficha/form-field";
 import { InfoHint } from "@/components/ui/info-hint";
@@ -107,11 +107,19 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [portraitQueued, setPortraitQueued] = useState(false);
+  const [savedNewCharacterId, setSavedNewCharacterId] = useState<string | null>(null);
+  const portraitRef = useRef<CharacterPortraitHandle>(null);
   const [equipmentPicker, setEquipmentPicker] = useState<{ section: InventorySectionKey | "all"; itemIndex: number | null; category?: string } | null>(null);
   const [inventorySearch, setInventorySearch] = useState("");
   const [inventoryCategoryFilter, setInventoryCategoryFilter] = useState("all");
   const isMaster = mode === "mestre";
-  const dirty = useMemo(() => JSON.stringify(form) !== savedSnapshot, [form, savedSnapshot]);
+  const dirty = useMemo(() => JSON.stringify(form) !== savedSnapshot, [form, savedSnapshot]) || portraitQueued;
+  const handlePortraitUploadSettled = useCallback((characterId: string, success: boolean) => {
+    if (!success || savedNewCharacterId !== characterId) return;
+    setSavedNewCharacterId(null);
+    router.replace(`/mestre/personagens/${characterId}`);
+  }, [router, savedNewCharacterId]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -257,14 +265,26 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
         return;
       }
 
+      const creatingCharacter = isMaster && !form.id;
+      const queuedPortrait = creatingCharacter && portraitQueued;
       const saved = { ...form, id: result.id };
       setForm(saved);
       setSavedSnapshot(JSON.stringify(saved));
-      setFeedback("Alterações salvas.");
-      if (isMaster && !form.id) {
+      setFeedback(queuedPortrait ? "Ficha salva; enviando o retrato selecionado…" : "Alterações salvas.");
+      if (creatingCharacter && queuedPortrait) {
+        const portraitUploaded = await portraitRef.current?.uploadStaged(result.id);
+        if (portraitUploaded) {
+          router.replace(`/mestre/personagens/${result.id}`);
+        } else {
+          setSavedNewCharacterId(result.id);
+          setFeedback("Ficha salva. O retrato não foi enviado; você pode tentar novamente ou abrir a ficha.");
+        }
+      } else if (creatingCharacter) {
+        setSavedNewCharacterId(null);
         router.replace(`/mestre/personagens/${result.id}`);
+      } else {
+        router.refresh();
       }
-      router.refresh();
     } catch {
       setFeedback("Não foi possível salvar. Verifique a conexão e tente novamente.");
     } finally {
@@ -357,6 +377,14 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
   const referencedEthnicTalent = selectedEthnicity?.talentId
     ? ETHNIC_TALENT_CATALOG.find((talent) => talent.id === selectedEthnicity.talentId)
     : undefined;
+  const selectedEthnicityGroup = selectedEthnicity?.groupId
+    ? ETHNIC_GROUP_CATALOG.find((group) => group.id === selectedEthnicity.groupId)
+    : undefined;
+  const ethnicitySummary = selectedEthnicity
+    ? `${selectedEthnicityGroup ? `${selectedEthnicityGroup.name} · ` : ""}${selectedEthnicity.name}`
+    : selectedEthnicGroup?.name ?? form.mechanics.ethnicity;
+  const selectedRealm = findCatalogEntryByIdOrName(REALM_CATALOG, form.playerData.realmOrigin);
+  const realmSummary = selectedRealm?.name ?? form.playerData.realmOrigin;
   const learningDiceReference = LEARNING_DICE_BY_MIND[form.mechanics.attributes.mente];
   const visibleOriginSkillOptions = Array.from(
     { length: Math.max(4, form.mechanics.originSkillOptions.length) },
@@ -387,6 +415,18 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
           {guideOpen ? "Ocultar guia de criação" : "Guia de Criação"}
         </button>
       </div>
+      <CharacterPortrait
+        ref={portraitRef}
+        characterId={form.id}
+        path={form.portraitPath}
+        signedUrl={form.portraitUrl}
+        characterName={form.name}
+        ethnicity={ethnicitySummary}
+        realmOfFormation={realmSummary}
+        level={form.mechanics.level}
+        onStagedFileChange={setPortraitQueued}
+        onUploadSettled={handlePortraitUploadSettled}
+      />
       {isMaster ? (
         <SectionCard title="Identificação">
           <div className="grid gap-4 sm:grid-cols-2">
@@ -424,8 +464,6 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
           </div>
         </SectionCard>
       )}
-
-      <CharacterPortrait characterId={form.id} path={form.portraitPath} signedUrl={form.portraitUrl} />
 
       <SectionCard title="Atributos" description="Distribuição inicial orientativa; ajustes manuais do mestre continuam permitidos.">
         <p className="mb-3 text-xs text-[var(--muted)]">A classificação acompanha o dado selecionado.<InfoHint text="A criação padrão usa d4, d6, d8 e d10 uma vez cada. A interface sinaliza a distribuição, mas não impede exceções editadas pelo mestre." /></p>
@@ -742,6 +780,7 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
           {dirty ? "Há alterações não salvas." : feedback ?? "Sem alterações pendentes."}
         </span>
         {feedback && dirty ? <span role="status" className="text-xs text-red-300">{feedback}</span> : null}
+        {savedNewCharacterId ? <button type="button" onClick={() => { const id = savedNewCharacterId; setSavedNewCharacterId(null); router.replace(`/mestre/personagens/${id}`); }} className="rounded-md border border-[var(--border)] px-3 py-2 text-xs text-[var(--accent)] hover:border-[var(--accent)]">Abrir ficha salva</button> : null}
         {isMaster && form.id ? (
           <div className="ml-auto flex flex-wrap gap-2">
             <button type="button" disabled={pending} onClick={() => void duplicate()} className="rounded-md border border-[var(--border)] px-3 py-2 text-xs hover:border-[var(--accent)] disabled:opacity-50">Duplicar sem vínculo</button>

@@ -191,6 +191,8 @@ O `.env.local` deve conter `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PU
 
     Perfis não têm permissão de escrita para usuários autenticados; a mudança de papel não pode ser feita pelo próprio jogador.
 
+Falhas no fluxo de recuperação/callback são registradas no servidor como `Supabase Auth flow diagnostic`, sem e-mail, credenciais, tokens ou URL de callback. Na Vercel, consulte **Project → Logs** (Runtime/Function Logs) e filtre por essa mensagem; `stage`, `category`, `errorCode` e `httpStatus` ajudam a separar parâmetros, limite de envio, restrição de e-mail, redirect e configuração. A resposta exibida ao usuário continua genérica para não revelar se uma conta existe.
+
 Os catálogos TypeScript ficam em `src/data/rpg-catalogs.ts`. Entradas não listadas no documento autoral permanecem vazias, com preenchimento manual disponível; não completar os catálogos por inferência.
 
 Sem a migration de fichas aplicada ou um perfil válido, as operações falham de forma fechada. Convites e revogação no painel requerem a chave administrativa somente no ambiente de servidor. O teste unitário roda com `npm.cmd test`. Testes de integração do Supabase ficam ignorados por padrão; para executá-los, use um projeto **isolado de teste**, contas de mestre/jogador próprias e defina `CRONICAS_ALLOW_SUPABASE_INTEGRATION_TESTS=YES_USE_DEDICATED_TEST_PROJECT`, `SUPABASE_TEST_URL`, `SUPABASE_TEST_PUBLISHABLE_KEY`, `SUPABASE_TEST_MASTER_EMAIL`, `SUPABASE_TEST_MASTER_PASSWORD`, `SUPABASE_TEST_PLAYER_EMAIL` e `SUPABASE_TEST_PLAYER_PASSWORD`. Para o caso opcional de transferência entre duas contas, defina também `SUPABASE_TEST_SECOND_PLAYER_EMAIL` e `SUPABASE_TEST_SECOND_PLAYER_PASSWORD`. Nunca use o projeto de produção nesses testes.

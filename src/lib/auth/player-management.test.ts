@@ -26,7 +26,6 @@ describe("player invitation validation and minimal Auth metadata", () => {
     const migration = readFileSync(resolve(process.cwd(), "supabase/migrations/20261227150000_create_profiles.sql"), "utf8");
     const adminClient = readFileSync(resolve(process.cwd(), "src/lib/supabase/admin.ts"), "utf8");
     const actions = readFileSync(resolve(process.cwd(), "src/app/mestre/jogadores/actions.ts"), "utf8");
-
     expect(migration).toContain("role text not null default 'jogador'");
     expect(migration).toContain("values (new.id, 'jogador')");
     expect(adminClient).toContain('import "server-only"');
@@ -40,6 +39,7 @@ describe("player invitation validation and minimal Auth metadata", () => {
     const characterMigration = readFileSync(resolve(process.cwd(), "supabase/migrations/20261227160000_characters_and_sheet_data.sql"), "utf8");
     const adminClient = readFileSync(resolve(process.cwd(), "src/lib/supabase/admin.ts"), "utf8");
     const actions = readFileSync(resolve(process.cwd(), "src/app/mestre/jogadores/actions.ts"), "utf8");
+    const directory = readFileSync(resolve(process.cwd(), "src/lib/characters/player-directory.ts"), "utf8");
     expect(profileMigration).toContain("role text not null default 'jogador'");
     expect(profileMigration).toContain("values (new.id, 'jogador')");
     expect(characterMigration).toContain("player_id uuid references public.profiles (id) on delete set null");
@@ -49,5 +49,8 @@ describe("player invitation validation and minimal Auth metadata", () => {
     expect(actions.match(/await requireRole\("mestre"\)/g)?.length).toBe(3);
     expect(actions).toContain("admin.auth.admin.deleteUser(playerId)");
     expect(actions).toContain("update({ player_id: playerId, updated_at:");
+    expect(directory).toContain('import { createClient } from "@/lib/supabase/server"');
+    expect(directory).toContain("authenticated.from(\"profiles\")");
+    expect(directory).toContain("admin.auth.admin.listUsers");
   });
 });

@@ -175,6 +175,74 @@ O `.env.local` deve conter `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PU
 
 1. Migrations de base seguem em ordem: `20261227150000_create_profiles.sql`, `20261227160000_characters_and_sheet_data.sql`, `20261227170000_character_portraits.sql`, `20261227180000_fix_character_portraits_rls.sql` e `20261227190000_protect_character_resource_maxima.sql`. Depois aplique `20261228130000_restore_player_owned_field_edits.sql` e `20261228140000_allow_linked_player_full_sheet_edits.sql`. A `20261228120000_protect_player_character_fields.sql` é intermediária e restritiva; se estiver pendente em uma ferramenta de migrations, deve ser seguida pela `20261228130000` antes da `20261228140000`. A migration final libera os máximos de recursos e adiciona UPDATE restrito ao PJ vinculado com proteção dos campos administrativos. A RLS continua restringindo fichas próprias, NPCs e conteúdo privado.
 2. Em Authentication, habilite e-mail/senha, desabilite cadastro público e configure o envio de e-mails/templates de convite e recuperação. Adicione `http://localhost:3000/auth/callback` e `https://cronicas-web-seven.vercel.app/auth/callback` à lista de Redirect URLs permitidos. Mantenha a URL do projeto Supabase (Site URL) alinhada ao domínio público oficial para redirects padrão do Auth.
+
+#### Templates de convite e recuperação
+
+Como a aplicação valida o `TokenHash` no servidor, configure os templates abaixo em **Authentication → Email Templates**. Eles usam o `RedirectTo` dinâmico enviado pelas ações e não dependem do navegador do mestre nem de fragmentos de URL. Mantenha o SMTP atual.
+
+**Invite user** — assunto: `Convite para Crônicas de Erberus`
+
+```html
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Convite para Crônicas de Erberus</title>
+  </head>
+  <body style="margin:0;background:#11120f;color:#f0eee5;font-family:Arial,sans-serif;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="padding:32px 12px;">
+      <tr><td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#1a1b17;border:1px solid #39392f;border-radius:12px;padding:32px;">
+          <tr><td>
+            <p style="margin:0;color:#c4a66a;font-size:12px;letter-spacing:2px;text-transform:uppercase;">Crônicas de Erberus</p>
+            <h1 style="margin:12px 0 16px;font-family:Georgia,serif;font-size:28px;">Você foi convidado</h1>
+            <p style="font-size:15px;line-height:1.6;">Use o botão abaixo para validar o convite e configurar sua conta. Você poderá escolher seu nome de exibição e senha.</p>
+            <p style="margin:28px 0;">
+              <a href="{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}&amp;type=invite" style="display:inline-block;padding:14px 20px;border-radius:7px;background:#c4a66a;color:#17150f;text-decoration:none;font-weight:bold;">Aceitar convite e ativar conta</a>
+            </p>
+            <p style="font-size:12px;line-height:1.5;color:#aaa99e;">Se o botão não funcionar, copie o endereço do link e abra-o no navegador. O link é de uso único e pode expirar.</p>
+            <p style="font-size:12px;line-height:1.5;color:#aaa99e;">Se você não esperava este convite, ignore esta mensagem.</p>
+          </td></tr>
+        </table>
+      </td></tr>
+    </table>
+  </body>
+</html>
+```
+
+**Reset password** — assunto: `Redefinir senha da sua conta`
+
+```html
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Redefinir senha</title>
+  </head>
+  <body style="margin:0;background:#11120f;color:#f0eee5;font-family:Arial,sans-serif;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="padding:32px 12px;">
+      <tr><td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#1a1b17;border:1px solid #39392f;border-radius:12px;padding:32px;">
+          <tr><td>
+            <p style="margin:0;color:#c4a66a;font-size:12px;letter-spacing:2px;text-transform:uppercase;">Crônicas de Erberus</p>
+            <h1 style="margin:12px 0 16px;font-family:Georgia,serif;font-size:28px;">Redefinir senha</h1>
+            <p style="font-size:15px;line-height:1.6;">Recebemos uma solicitação para redefinir a senha da sua conta. Use o botão abaixo para validar o link e escolher uma nova senha.</p>
+            <p style="margin:28px 0;">
+              <a href="{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}&amp;type=recovery" style="display:inline-block;padding:14px 20px;border-radius:7px;background:#c4a66a;color:#17150f;text-decoration:none;font-weight:bold;">Validar link e redefinir senha</a>
+            </p>
+            <p style="font-size:12px;line-height:1.5;color:#aaa99e;">O link é de uso único e pode expirar. Se não foi você quem solicitou a redefinição, ignore esta mensagem.</p>
+          </td></tr>
+        </table>
+      </td></tr>
+    </table>
+  </body>
+</html>
+```
+
+Salve os dois templates antes de testar. A mudança não reescreve mensagens já enviadas: reenvie convite/ativação ou solicite um novo link de recuperação após a configuração. Não é necessário alterar o SMTP.
+
 3. Provisione a conta do primeiro mestre pelo Supabase Auth e promova-a pelo procedimento SQL abaixo. O trigger cria contas novas com perfil de jogador. Depois de promover o mestre, convites e revogação são feitos em `/mestre/jogadores`.
 4. Para promover a primeira conta, substitua o texto de exemplo pelo e-mail exato no SQL Editor e execute como administrador. Confirme que retorna exatamente uma linha antes de prosseguir. Contas convidadas depois recebem papel jogador pelo trigger:
 
@@ -200,7 +268,7 @@ Validação manual recomendada em um projeto/contas de teste: convide um endere�
 
 Os templates de convite e recuperação devem manter links com `{{ .ConfirmationURL }}`; o `redirectTo` informado pela aplicação encaminha ao callback oficial. Não é necessário substituir o SMTP nem criar template próprio para esses fluxos. Se um template existente tiver uma URL absoluta fixa, troque-a por `{{ .ConfirmationURL }}`.
 
-Falhas de contas e de salvamento de fichas do jogador são registradas no servidor como `Account management diagnostic`, sem e-mail, credenciais, tokens ou valores da ficha. Na Vercel, consulte **Project → Logs** (Runtime/Function Logs) e filtre por essa mensagem; `operation`, `stage`, `category`, `errorCode` e `httpStatus` separam listagem, convite, ativação, revogação e falhas de permissão/RPC no salvamento. As respostas de envio continuam genéricas quando necessário para evitar enumeração.
+Falhas de contas e de salvamento de fichas do jogador são registradas no servidor como `Account management diagnostic`, sem e-mail, credenciais, tokens ou valores da ficha. Na Vercel, consulte **Project → Logs** (Runtime/Function Logs) e filtre por essa mensagem; `operation`, `stage`, `category`, `errorCode` e `httpStatus` separam listagem, convite, ativação, revogação e falhas de permissão/RPC no salvamento. No callback, `callbackParameters` registra apenas presença/validade booleana de `code`, `token_hash`, `type`, `next` e parâmetros de erro; nenhum valor é gravado. As respostas de envio continuam genéricas quando necessário para evitar enumeração.
 
 Os catálogos TypeScript ficam em `src/data/rpg-catalogs.ts`. Entradas não listadas no documento autoral permanecem vazias, com preenchimento manual disponível; não completar os catálogos por inferência.
 

@@ -11,6 +11,7 @@ const routeMocks = vi.hoisted(() => ({
   profileLookup: vi.fn(),
   getUserById: vi.fn(),
   updateUserById: vi.fn(),
+  log: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
@@ -22,7 +23,7 @@ vi.mock("@/lib/supabase/server", () => ({
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: vi.fn(() => ({ auth: { admin: { getUserById: routeMocks.getUserById, updateUserById: routeMocks.updateUserById } } })),
 }));
-vi.mock("@/lib/auth/auth-diagnostics", () => ({ logAuthDiagnostic: vi.fn() }));
+vi.mock("@/lib/auth/auth-diagnostics", () => ({ logAuthDiagnostic: routeMocks.log }));
 
 import { GET } from "@/app/auth/callback/route";
 
@@ -80,10 +81,80 @@ describe("auth callback redirects", () => {
     }));
   });
 
+  it("activates a token-hash invite in a browser with no prior session", async () => {
+    authMocks.getClaims
+      .mockResolvedValueOnce({ data: { claims: null }, error: null })
+      .mockResolvedValueOnce({ data: { claims: { sub: "player-id" } }, error: null });
+    const request = new NextRequest(
+      "https://team-preview.example.invalid/auth/callback?next=%2Flogin%2Fativar&token_hash=single-use-invite-hash&type=invite",
+    );
+    const response = await GET(request);
+    expect(authMocks.verifyOtp).toHaveBeenCalledWith({ token_hash: "single-use-invite-hash", type: "invite" });
+    expect(response.headers.get("location")).toBe("https://cronicas-web-seven.vercel.app/login/ativar");
+  });
+
   it("routes invalid invitation tokens to the activation error page", async () => {
     authMocks.verifyOtp.mockResolvedValueOnce({ error: { code: "otp_expired", status: 403 } });
     const request = new NextRequest("https://team-preview.example.invalid/auth/callback?token_hash=secret-test-value&type=invite");
     const response = await GET(request);
     expect(response.headers.get("location")).toBe("https://cronicas-web-seven.vercel.app/login/ativar?status=invalid");
+  });
+
+  it("routes a missing invite token to a visible error and logs presence, never the supplied values", async () => {
+    const request = new NextRequest(
+      "https://team-preview.example.invalid/auth/callback?type=invite&next=%2Flogin%2Fativar&error=access_denied&error_code=otp_expired&error_description=Private+Auth+detail",
+    );
+    const response = await GET(request);
+    expect(response.headers.get("location")).toBe("https://cronicas-web-seven.vercel.app/login/ativar?status=invalid");
+    expect(routeMocks.log).toHaveBeenCalledWith(expect.objectContaining({
+      stage: "callback-credential-validation",
+      flow: "email-callback",
+      callbackKind: "unrecognized",
+      callbackParameters: {
+        hasCode: false,
+        hasTokenHash: false,
+        hasType: true,
+        typeSupported: true,
+        hasNext: true,
+        nextAllowed: true,
+        hasAuthError: true,
+        hasAuthErrorCode: true,
+        hasAuthErrorDescription: true,
+      },
+    }));
+    expect(JSON.stringify(routeMocks.log.mock.calls)).not.toContain("Private Auth detail");
+    expect(JSON.stringify(routeMocks.log.mock.calls)).not.toContain("otp_expired");
+  });
+
+  it("verifies a recovery TokenHash in a browser with no existing session", async () => {
+    authMocks.getClaims
+      .mockResolvedValueOnce({ data: { claims: null }, error: null })
+      .mockResolvedValueOnce({ data: { claims: { sub: "player-id" } }, error: null });
+    const request = new NextRequest(
+      "https://team-preview.example.invalid/auth/callback?next=%2Flogin%2Fredefinir-senha&token_hash=single-use-test-hash&type=recovery",
+    );
+    const response = await GET(request);
+    expect(authMocks.verifyOtp).toHaveBeenCalledWith({ token_hash: "single-use-test-hash", type: "recovery" });
+    expect(response.headers.get("location")).toBe("https://cronicas-web-seven.vercel.app/login/redefinir-senha");
+  });
+
+  it("signals a different preexisting session before showing the reset form", async () => {
+    authMocks.getClaims
+      .mockResolvedValueOnce({ data: { claims: { sub: "master-id" } }, error: null })
+      .mockResolvedValueOnce({ data: { claims: { sub: "player-id" } }, error: null });
+    const request = new NextRequest(
+      "https://team-preview.example.invalid/auth/callback?next=%2Flogin%2Fredefinir-senha&token_hash=recovery-hash&type=recovery",
+    );
+    const response = await GET(request);
+    expect(response.headers.get("location")).toBe("https://cronicas-web-seven.vercel.app/login/redefinir-senha?session_conflict=1");
+  });
+
+  it("shows invalid recovery links on the reset page rather than returning silently to login", async () => {
+    authMocks.verifyOtp.mockResolvedValueOnce({ error: { code: "otp_expired", status: 403 } });
+    const request = new NextRequest(
+      "https://team-preview.example.invalid/auth/callback?next=%2Flogin%2Fredefinir-senha&token_hash=expired-test-hash&type=recovery",
+    );
+    const response = await GET(request);
+    expect(response.headers.get("location")).toBe("https://cronicas-web-seven.vercel.app/login/redefinir-senha?status=invalid");
   });
 });

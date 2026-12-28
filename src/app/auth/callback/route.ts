@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { markAccountActivationVerified, readAccountActivationStatus } from "@/lib/auth/account-activation";
-import { authCallbackDestination, readAuthCallbackCredential } from "@/lib/auth/auth-callback";
+import { authCallbackDestination, inspectAuthCallbackParameters, readAuthCallbackCredential } from "@/lib/auth/auth-callback";
 import { logAuthDiagnostic } from "@/lib/auth/auth-diagnostics";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -22,7 +22,17 @@ export async function GET(request: NextRequest) {
 
   const credential = readAuthCallbackCredential(request.nextUrl.searchParams);
   if (!credential) {
-    logAuthDiagnostic({ stage: "callback-credential-validation", flow: "email-callback", knownFailure: "invalid-parameters" });
+    const callbackParameters = inspectAuthCallbackParameters(request.nextUrl.searchParams);
+    const destination = authCallbackDestination(request.nextUrl.searchParams.get("next"));
+    logAuthDiagnostic({
+      stage: "callback-credential-validation",
+      flow: "email-callback",
+      callbackKind: "unrecognized",
+      callbackParameters,
+      knownFailure: "invalid-parameters",
+    });
+    if (destination === "/login/ativar") return redirect("/login/ativar?status=invalid");
+    if (destination === "/login/redefinir-senha") return redirect("/login/redefinir-senha?status=invalid");
     return redirect("/login?auth_error=callback");
   }
 
@@ -46,7 +56,9 @@ export async function GET(request: NextRequest) {
 
     if (authResult.error) {
       logAuthDiagnostic({ stage, flow: "email-callback", callbackKind, error: authResult.error });
-      return inviteCallback ? redirect("/login/ativar?status=invalid") : redirect("/login?auth_error=callback");
+      if (destination === "/login/ativar") return redirect("/login/ativar?status=invalid");
+      if (destination === "/login/redefinir-senha") return redirect("/login/redefinir-senha?status=invalid");
+      return redirect("/login?auth_error=callback");
     }
 
     const resultUserId = authResult.data.user?.id ?? authResult.data.session?.user.id ?? null;
@@ -56,7 +68,9 @@ export async function GET(request: NextRequest) {
     if (!resultUserId || !sessionUserId || resultUserId.toLowerCase() !== sessionUserId.toLowerCase()) {
       logAuthDiagnostic({ stage, flow: "email-callback", callbackKind, knownFailure: "account-inconsistency" });
       await supabase.auth.signOut();
-      return activationFlow ? redirect("/login/ativar?status=invalid") : redirect("/login?auth_error=callback");
+      if (activationFlow) return redirect("/login/ativar?status=invalid");
+      if (destination === "/login/redefinir-senha") return redirect("/login/redefinir-senha?status=invalid");
+      return redirect("/login?auth_error=callback");
     }
 
     if (activationFlow) {
@@ -98,6 +112,10 @@ export async function GET(request: NextRequest) {
       const conflict = previousUserId && previousUserId.toLowerCase() !== resultUserId.toLowerCase();
       return redirect(conflict ? "/login/ativar?session_conflict=1" : "/login/ativar");
     }
+    if (destination === "/login/redefinir-senha") {
+      const conflict = previousUserId && previousUserId.toLowerCase() !== resultUserId.toLowerCase();
+      return redirect(conflict ? "/login/redefinir-senha?session_conflict=1" : destination);
+    }
     return redirect(destination);
   } catch (error) {
     logAuthDiagnostic({
@@ -107,6 +125,8 @@ export async function GET(request: NextRequest) {
       error,
       knownFailure: stage === "callback-client-initialization" ? "configuration" : undefined,
     });
-    return activationFlow ? redirect("/login/ativar?status=setup-error") : redirect("/login?auth_error=configuration");
+    if (activationFlow) return redirect("/login/ativar?status=setup-error");
+    if (destination === "/login/redefinir-senha") return redirect("/login/redefinir-senha?status=invalid");
+    return redirect("/login?auth_error=configuration");
   }
 }

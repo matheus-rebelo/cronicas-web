@@ -2,10 +2,15 @@ import {
   ATTRIBUTE_CATALOG,
   DIE_CATALOG,
   DEFENSE_AND_MOVEMENT_BY_AGILITY,
+  ETHNICITY_CATALOG,
+  ETHNIC_TALENT_CATALOG,
   INITIAL_EQUIPMENT_GUIDE,
   INITIAL_ATTRIBUTE_DICE,
   LEARNING_DICE_BY_MIND,
+  ORIGIN_CATALOG,
   PROFILE_CATALOG,
+  REALM_CATALOG,
+  SKILL_CATALOG,
 } from "@/data/rpg-catalogs";
 
 export function CreationGuide({ onClose }: { onClose: () => void }) {
@@ -40,11 +45,18 @@ export function CreationGuide({ onClose }: { onClose: () => void }) {
           </table>
         </section>
 
-        <section><h3 className="font-semibold">3. Etnia</h3><p>Escolha uma etnia, registre o talento correspondente e faça escolhas adicionais exigidas pelo talento, quando houver. Catálogo de etnias e talentos ainda não consta no documento de regras disponível.</p></section>
+        <section>
+          <h3 className="font-semibold">3. Etnia</h3>
+          <p>Escolha uma etnia ou ramificação e registre manualmente o talento documentado. A seleção não concede nem preenche talentos automaticamente.</p>
+          <p className="mt-1 text-xs">Etnias documentadas: {ETHNICITY_CATALOG.filter((entry) => !entry.parentId).map((entry) => `${entry.name}${ETHNICITY_CATALOG.some((child) => child.parentId === entry.id) ? ` (${ETHNICITY_CATALOG.filter((child) => child.parentId === entry.id).map((child) => child.name).join(", ")})` : ""}`).join("; ")}.</p>
+          <p className="mt-1 text-xs">{ETHNIC_TALENT_CATALOG.length} talentos étnicos têm descrição consultável diretamente na ficha.</p>
+        </section>
 
         <section>
           <h3 className="font-semibold">4. Origem</h3>
-          <p>Escolha uma origem e o reino de formação. Entre as quatro perícias disponibilizadas pela origem, atribua d10 a uma e d8 a outra. A lista de origens/perícias ainda não está transcrita no catálogo disponível.</p>
+          <p>Escolha uma origem e o reino no qual o personagem cresceu e recebeu formação. Entre as quatro opções da origem, escolha duas: uma com d10 (Ótimo) e outra com d8 (Bom). As perícias não são concedidas automaticamente.</p>
+          <p className="mt-1 text-xs">Origens documentadas: {ORIGIN_CATALOG.map((entry) => entry.name).join(", ")}.</p>
+          <p className="mt-1 text-xs">{REALM_CATALOG.length ? `Reinos documentados: ${REALM_CATALOG.map((entry) => entry.name).join(", ")}.` : "A documentação autorizada não fornece uma lista completa de reinos; o campo permanece manual."}</p>
         </section>
 
         <section>
@@ -54,7 +66,8 @@ export function CreationGuide({ onClose }: { onClose: () => void }) {
             <thead><tr className="border-b border-[var(--border)] text-[var(--muted)]"><th className="py-1">Mente</th><th>Dados disponíveis</th></tr></thead>
             <tbody>{Object.entries(LEARNING_DICE_BY_MIND).map(([mind, dice]) => <tr key={mind} className="border-b border-[var(--border)]/60"><td className="py-1 font-semibold tabular-nums">{mind}</td><td className="tabular-nums">{dice.join(", ")}</td></tr>)}</tbody>
           </table>
-          <p className="mt-2">Perícias não treinadas usam d4. Ofício e Artes identificam a especialidade no nome.</p>
+          <p className="mt-2">Perícias não treinadas usam d4. A ficha oferece busca por nome e descrição; as opções ficam organizadas por atributo. Ofício e Artes recebem área de atuação no próprio nome.</p>
+          <div className="mt-2 space-y-1">{ATTRIBUTE_CATALOG.map((attribute) => <details key={attribute.id}><summary className="cursor-pointer text-xs">{attribute.label} · {SKILL_CATALOG.filter((entry) => entry.attribute === attribute.id).length} perícias</summary><p className="mt-1 text-xs">{SKILL_CATALOG.filter((entry) => entry.attribute === attribute.id).map((entry) => `${entry.name}${entry.category === "marcial" ? " (Marcial)" : ""}`).join(" · ")}</p></details>)}</div>
         </section>
 
         <section>
@@ -62,8 +75,9 @@ export function CreationGuide({ onClose }: { onClose: () => void }) {
           <p>O perfil informa habilidade e PE inicial como referência; selecionar o perfil não altera valores automaticamente.</p>
           <table className="mt-2 w-full text-left text-xs">
             <thead><tr className="border-b border-[var(--border)] text-[var(--muted)]"><th className="py-1">Perfil</th><th>Habilidade</th><th>PE</th></tr></thead>
-            <tbody>{PROFILE_CATALOG.map((profile) => <tr key={profile.name} className="border-b border-[var(--border)]/60"><td className="py-1">{profile.name}</td><td>{profile.ability}</td><td className="tabular-nums">{profile.initialEssence}</td></tr>)}</tbody>
+            <tbody>{PROFILE_CATALOG.map((profile) => <tr key={profile.id} className="border-b border-[var(--border)]/60"><td className="py-1">{profile.name}</td><td>{profile.ability}</td><td className="tabular-nums">{profile.initialEssence}</td></tr>)}</tbody>
           </table>
+          <div className="mt-2 space-y-1">{PROFILE_CATALOG.map((profile) => <details key={profile.id}><summary className="cursor-pointer text-xs">{profile.name} · descrição e habilidade</summary><p className="mt-1 text-xs">{profile.description} Habilidade — {profile.ability}: {profile.abilityDescription}</p></details>)}</div>
         </section>
 
         <section><h3 className="font-semibold">7. Treinamento</h3><p>Escolha três habilidades entre as trilhas. Podem pertencer a trilhas diferentes e são independentes da habilidade de perfil. A lista de trilhas/habilidades ainda não está transcrita.</p></section>

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ATTRIBUTE_CATALOG, DEFENSE_AND_MOVEMENT_BY_AGILITY, DIE_CATALOG, ETHNICITY_CATALOG, LEARNING_DICE_BY_MIND, ORIGIN_CATALOG, PROFILE_CATALOG, REALM_CATALOG, SKILL_CATALOG, TALENT_CATALOG, TRAINING_CATALOG } from "@/data/rpg-catalogs";
+import { ATTRIBUTE_CATALOG, DEFENSE_AND_MOVEMENT_BY_AGILITY, DIE_CATALOG, ETHNICITY_CATALOG, ETHNIC_TALENT_CATALOG, findCatalogEntryByIdOrName, learningSkillCatalog, LEARNING_DICE_BY_MIND, ORIGIN_CATALOG, PROFILE_CATALOG, REALM_CATALOG, SKILL_CATALOG, TALENT_CATALOG, TRAINING_CATALOG } from "@/data/rpg-catalogs";
 import {
   archiveMasterCharacter,
   deleteMasterCharacter,
@@ -24,17 +24,24 @@ import { TrainingAbilityEditor } from "@/components/ficha/training-ability-edito
 import type { CharacterEditorValue, CharacterProfileOption, ManualSkillEntry } from "@/types/characters";
 
 const attributeLabels = Object.fromEntries(ATTRIBUTE_CATALOG.map((attribute) => [attribute.id, attribute.label]));
-const profileOptions: CatalogOption[] = PROFILE_CATALOG.map((profile) => ({ value: profile.name, label: profile.name }));
-const profileAbilityOptions: CatalogOption[] = PROFILE_CATALOG.map((profile) => ({ value: profile.ability, label: profile.ability }));
-const ethnicityOptions: CatalogOption[] = ETHNICITY_CATALOG.map((entry) => ({ value: entry.name, label: entry.name, description: entry.description }));
-const originOptions: CatalogOption[] = ORIGIN_CATALOG.map((entry) => ({ value: entry.name, label: entry.name, description: entry.description }));
+const profileOptions: CatalogOption[] = PROFILE_CATALOG.map((profile) => ({ value: profile.id, label: profile.name, aliases: [profile.name], description: profile.description }));
+const profileAbilityOptions: CatalogOption[] = PROFILE_CATALOG.map((profile) => ({ value: profile.abilityId, label: profile.ability, aliases: [profile.ability], description: profile.abilityDescription }));
+const ethnicityOptions: CatalogOption[] = ETHNICITY_CATALOG.map((entry) => {
+  const parent = entry.parentId ? ETHNICITY_CATALOG.find((candidate) => candidate.id === entry.parentId) : undefined;
+  return { value: entry.id, label: parent ? `${parent.name} · ${entry.name}` : entry.name, aliases: [entry.name], description: entry.description, group: parent?.name };
+});
+const ethnicTalentOptions: CatalogOption[] = ETHNIC_TALENT_CATALOG.map((entry) => ({ value: entry.id, label: entry.name, aliases: [entry.name], description: entry.description }));
+const originOptions: CatalogOption[] = ORIGIN_CATALOG.map((entry) => ({ value: entry.id, label: entry.name, aliases: [entry.name], description: entry.description }));
 const realmOptions: CatalogOption[] = REALM_CATALOG.map((entry) => ({ value: entry.name, label: entry.name, description: entry.description }));
 const skillOptions: CatalogOption[] = SKILL_CATALOG.map((entry) => ({
-  value: entry.name,
-  label: entry.attribute ? `${attributeLabels[entry.attribute]} · ${entry.name}` : entry.name,
-  description: entry.specialty ? "Registre a área de atuação no próprio nome, por exemplo: Ofício (Ferraria)." : undefined,
+  value: entry.id,
+  label: entry.name,
+  aliases: [entry.name],
+  group: `${attributeLabels[entry.attribute]} · ${entry.category === "marcial" ? "Marcial" : "Geral"}`,
+  description: `${entry.description}${entry.specialty ? " Registre a área de atuação no próprio nome, por exemplo: Ofício (Ferraria)." : ""}`,
 }));
 const talentOptions: CatalogOption[] = TALENT_CATALOG.map((entry) => ({ value: entry.name, label: entry.name, description: entry.description }));
+const ethnicSkillOption = (id: string): CatalogOption | undefined => skillOptions.find((option) => option.value === id);
 const trackOptions: CatalogOption[] = TRAINING_CATALOG.map((entry) => ({ value: entry.track, label: entry.track }));
 const trainingAbilityOptions: CatalogOption[] = TRAINING_CATALOG.flatMap((entry) => entry.abilities.map((ability) => ({
   value: ability.name,
@@ -219,17 +226,30 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
     }
   }
 
-  const selectedOrigin = ORIGIN_CATALOG.find((entry) => entry.name === form.mechanics.origin);
-  const originSkillOptions = selectedOrigin?.skillOptions.length
-    ? selectedOrigin.skillOptions
-    : form.mechanics.originSkillOptions.filter((option) => option.trim().length > 0);
-  const originSkillSelectOptions: CatalogOption[] = originSkillOptions.map((name) => ({ value: name, label: name }));
-  const selectedOriginSkillNames = new Set(form.mechanics.originSkills.map((entry) => entry.name.trim().toLocaleLowerCase()).filter(Boolean));
-  const learningSkillSelectOptions = skillOptions.filter((option) => !selectedOriginSkillNames.has(option.value.trim().toLocaleLowerCase()));
+  const selectedOrigin = findCatalogEntryByIdOrName(ORIGIN_CATALOG, form.mechanics.origin);
+  const originSkillSelectOptions: CatalogOption[] = selectedOrigin?.skillOptions.flatMap((option) => {
+    if (option.type === "skill") {
+      const entry = ethnicSkillOption(option.skillId);
+      return entry ? [entry] : [];
+    }
+    if (option.type === "category") return skillOptions.filter((entry) => SKILL_CATALOG.some((skill) => skill.id === entry.value && skill.category === option.category));
+    return [{ value: option.name, label: option.name, aliases: [option.name], group: "Referência de origem; não consta na lista geral de perícias." }];
+  }) ?? form.mechanics.originSkillOptions.filter((option) => option.trim().length > 0).map((name) => {
+    const known = SKILL_CATALOG.find((entry) => entry.id === name || entry.name === name);
+    return known ? skillOptions.find((option) => option.value === known.id)! : { value: name, label: name };
+  });
+  const canonicalSkillId = (name: string) => SKILL_CATALOG.find((entry) => entry.id === name || entry.name.toLocaleLowerCase() === name.toLocaleLowerCase())?.id ?? name.trim().toLocaleLowerCase();
+  const selectedOriginSkillNames = new Set(form.mechanics.originSkills.map((entry) => canonicalSkillId(entry.name)).filter(Boolean));
+  const learningSkillIds = new Set(learningSkillCatalog([...selectedOriginSkillNames]).map((entry) => entry.id));
+  const learningSkillSelectOptions = skillOptions.filter((option) => learningSkillIds.has(option.value));
   const duplicateLearningSkills = form.mechanics.learningSkills
     .map((entry) => entry.name.trim())
-    .filter((name) => name && selectedOriginSkillNames.has(name.toLocaleLowerCase()));
-  const selectedProfile = PROFILE_CATALOG.find((profile) => profile.name === form.mechanics.profile);
+    .filter((name) => name && selectedOriginSkillNames.has(canonicalSkillId(name)));
+  const selectedProfile = findCatalogEntryByIdOrName(PROFILE_CATALOG, form.mechanics.profile);
+  const selectedEthnicity = findCatalogEntryByIdOrName(ETHNICITY_CATALOG, form.mechanics.ethnicity);
+  const referencedEthnicTalent = selectedEthnicity?.talentId
+    ? ETHNIC_TALENT_CATALOG.find((talent) => talent.id === selectedEthnicity.talentId)
+    : undefined;
   const learningDiceReference = LEARNING_DICE_BY_MIND[form.mechanics.attributes.mente];
   const visibleOriginSkillOptions = Array.from(
     { length: Math.max(4, form.mechanics.originSkillOptions.length) },
@@ -303,8 +323,9 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
 
       <SectionCard title="Etnia e talento étnico" description="A seleção e as escolhas são manuais; nenhum talento ou efeito é concedido automaticamente.">
         <div className="grid gap-4 sm:grid-cols-2">
-          <CatalogSelectField id="ethnicity" label="Etnia / ramificação" value={form.mechanics.ethnicity} options={ethnicityOptions} readOnly={!isMaster} onChange={(value) => setMechanicsText("ethnicity", value)} helpText="O catálogo disponível ainda não contém nomes de etnias." />
-          <CatalogSelectField id="ethnic-talent" label="Talento étnico" value={form.mechanics.ethnicTalent} options={talentOptions} readOnly={!isMaster} onChange={(value) => setMechanicsText("ethnicTalent", value)} helpText="Registre manualmente o talento correspondente quando sua descrição oficial estiver disponível." />
+          <CatalogSelectField id="ethnicity" label="Etnia / ramificação" value={form.mechanics.ethnicity} options={ethnicityOptions} readOnly={!isMaster} onChange={(value) => setMechanicsText("ethnicity", value)} helpText="As ramificações aparecem agrupadas por etnia; selecionar não concede talentos." />
+          <CatalogSelectField id="ethnic-talent" label="Talento étnico (registro manual)" value={form.mechanics.ethnicTalent} options={ethnicTalentOptions} readOnly={!isMaster} onChange={(value) => setMechanicsText("ethnicTalent", value)} helpText="A referência da etnia selecionada é informativa; o talento não é preenchido automaticamente." />
+          {referencedEthnicTalent ? <details className="sm:col-span-2 rounded-md border border-[var(--border)] p-3 text-sm"><summary className="cursor-pointer">Talento documentado para {selectedEthnicity?.name}: {referencedEthnicTalent.name}</summary><p className="mt-2 text-[var(--muted)]">{referencedEthnicTalent.description}</p></details> : null}
           <div className="sm:col-span-2">
             <FormField id="ethnic-choices" label="Escolhas adicionais exigidas pelo talento (quando houver)" value={form.mechanics.ethnicChoices} multiline readOnly={!isMaster} onChange={(value) => setMechanicsText("ethnicChoices", value)} />
           </div>
@@ -323,7 +344,7 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
           {selectedOrigin?.skillOptions.length ? (
             <div className="rounded-md border border-[var(--border)] p-3 text-sm">
               <p className="text-xs uppercase tracking-wide text-[var(--muted)]">Perícias disponibilizadas pela origem</p>
-              <p className="mt-2">{selectedOrigin.skillOptions.join(" · ")}</p>
+              <ul className="mt-2 space-y-1">{selectedOrigin.skillOptions.map((option, index) => <li key={`${selectedOrigin.id}-${index}`}>{option.type === "skill" ? ethnicSkillOption(option.skillId)?.label ?? option.skillId : option.type === "category" ? <>{option.label}: {SKILL_CATALOG.filter((entry) => entry.category === option.category).map((entry) => entry.name).join(" · ")}</> : option.name}</li>)}</ul>
             </div>
           ) : (
             <div className="rounded-md border border-dashed border-[var(--border)] p-3">
@@ -398,8 +419,9 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
         {selectedProfile ? (
           <div className="mt-3 rounded-md border border-[var(--border)] p-3 text-sm">
             <p>Habilidade de perfil: <strong>{selectedProfile.ability}</strong></p>
+            <details className="mt-1 text-xs"><summary className="cursor-pointer text-[var(--accent)]">Consultar descrição da habilidade</summary><p className="mt-1">{selectedProfile.abilityDescription}</p></details>
             <p className="mt-1">PE inicial de referência: <strong className="tabular-nums">{selectedProfile.initialEssence}</strong>. O valor na ficha não é alterado automaticamente.</p>
-            <p className="mt-1 text-xs text-[var(--muted)]">Descrição do perfil não consta no documento de regras disponível.</p>
+            <details className="mt-1 text-xs"><summary className="cursor-pointer text-[var(--accent)]">Consultar descrição do perfil</summary><p className="mt-1 text-[var(--muted)]">{selectedProfile.description}</p></details>
           </div>
         ) : null}
         <div className="mt-4">

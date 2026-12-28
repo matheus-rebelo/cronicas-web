@@ -2,7 +2,7 @@
 
 > Aplicação web privada para gerenciamento de fichas de personagens do Sistema das Crônicas.
 
-**Versão:** 0.1.0 · **Status:** implementação em andamento · **Metodologia:** desenvolvimento incremental
+**Versão:** 0.1.0 · **Status:** publicada e em consolidação para v1.0.0 · **Metodologia:** desenvolvimento incremental
 
 ## 1. Apresentação
 
@@ -85,10 +85,10 @@ Os IDs mantidos são âncoras históricas. Os demais IDs antigos não serão reu
 | RN-01 | Somente usuários autenticados acessam informações privadas. |
 | RN-02 | A aplicação distingue mestre e jogador; jogador não eleva as próprias permissões (antigo RN-09). |
 | RN-03 | Jogador acessa somente personagens vinculados à própria conta. |
-| RN-04 | Mestre administra personagens sob sua responsabilidade. |
+| RN-04 | Mestre administra integralmente as fichas e operações da mesa; jogador edita o conteúdo completo somente dos PJs vinculados à própria conta, conforme a matriz. |
 | RN-05 | NPC é privado por padrão. |
 | RN-06 | Criar, excluir e vincular personagens são operações do mestre. |
-| RN-07 | Campos estruturais são alterados pelo mestre; exceções dependem da matriz aprovada (antigo RN-08). |
+| RN-07 | O jogador não altera ID, criador, vínculo, tipo ou estado administrativo; os demais campos da própria ficha vinculada são preenchidos manualmente conforme a matriz (antigo RN-08). |
 | RN-10 | Anotações privadas do mestre não são disponibilizadas ao jogador, inclusive em respostas de serviços. |
 | RN-11 | A aplicação armazena valores informados manualmente; aplicação e arbitragem das regras pertencem ao mestre e aos jogadores. Não inferir mecânicas (antigos RN-12 a RN-17 e RN-20). |
 | RN-12 | Rascunho pode ser incompleto; validação de conclusão verifica integridade dos dados, não compatibilidade mecânica. |
@@ -123,7 +123,7 @@ Esta é a referência central de acesso implementada. Todo acesso de jogador se 
 ### Decisões funcionais pendentes
 
 - **DP-01/11:** implementados cadastro público desabilitado, convite de jogador por e-mail pelo mestre, callback de confirmação e definição de senha pelo convidado.
-- **DP-02/13:** matriz desta seção aplicada; ações estruturais continuam negadas a jogadores.
+- **DP-02/13:** matriz desta seção aplicada; jogadores editam a ficha própria, mas não administram contas, vínculos, ciclo de vida ou campos de identidade administrativa.
 - **DP-12:** um mestre inicial, múltiplos PJs por jogador, um vínculo por PJ e revogação de acesso implementados. Revogar remove a conta Auth/perfil e desvincula, sem excluir, fichas e dados.
 - **DP-03/14:** aprovar ficha completa para PJ e modelo simplificado exclusivo para NPC, inclusive campos livres e derivados manuais; não altera regras do RPG.
 - **DP-15:** aprovar estados administrativos rascunho/ativo/arquivado e transições; morte não altera estado automaticamente.
@@ -136,18 +136,15 @@ DP-05 registra regras mecânicas pendentes em [`docs/regras-do-rpg.md`](docs/reg
 
 ## 8. Tecnologias
 
-Stack prevista, ainda não configurada: Next.js, React, TypeScript, Tailwind CSS, Supabase, PostgreSQL, Vitest, Playwright, GitHub Actions e Vercel. shadcn/ui, Lucide, Zod, ESLint e Prettier foram citados como opções, sem adoção confirmada. Detalhes/decisões técnicas em [Arquitetura](docs/arquitetura.md).
+Stack instalada e publicada: Next.js 16.5.3, React 19.3.1, TypeScript 5.9, Tailwind CSS 4.3, Supabase SSR/JavaScript, PostgreSQL, Vitest 5, ESLint 9 e Vercel. Playwright e GitHub Actions não estão configurados. Não há dependência de shadcn/ui, Zod ou Prettier. Versões exatas e comandos estão em `package.json`/`package-lock.json`; detalhes operacionais em [Arquitetura](docs/arquitetura.md).
 
 ## 9. Roadmap
 
-1. Documentação, arquitetura e design.
-2. Infraestrutura.
-3. Autenticação e permissões.
-4. Gerenciamento de fichas.
-5. Interfaces.
-6. Testes e publicação.
+1. Consolidar segurança, documentação, backups e validação isolada antes da versão estável.
+2. Manter regras, catálogos e experiência existentes; não adicionar escopo de VTT/campanhas.
+3. Liberar v1.0.0 somente após as verificações remotas e manuais listadas na arquitetura.
 
-GitHub Issues será usado para detalhar tarefas, critérios de aceitação e acompanhamento. O [backlog candidato](docs/backlog.md) permanece temporariamente até suas atividades serem transferidas para Issues.
+O backlog candidato em [`docs/backlog.md`](docs/backlog.md) é histórico e não representa funcionalidades aprovadas para este incremento.
 
 ## 10. Documentação complementar
 
@@ -266,13 +263,13 @@ Revogar acesso remove a conta pelo Supabase Auth Admin, confirma que o usuário 
 
 Validação manual recomendada em um projeto/contas de teste: convide um endereço não utilizado; abra o e-mail em uma janela sem sessão e conclua nome/senha; repita com outro convite em uma janela com sessão de mestre e confirme o aviso de troca de identidade; reutilize um link e confirme a mensagem de link utilizado/expirado; como mestre, reenvie ativação para uma conta pendente/legada e recuperação para uma conta ativa; revogue uma conta secundária e confirme que ela some de Auth, os personagens ficam sem vínculo e as fichas permanecem. Não use endereços ou contas reais em testes automatizados.
 
-Os templates de convite e recuperação devem manter links com `{{ .ConfirmationURL }}`; o `redirectTo` informado pela aplicação encaminha ao callback oficial. Não é necessário substituir o SMTP nem criar template próprio para esses fluxos. Se um template existente tiver uma URL absoluta fixa, troque-a por `{{ .ConfirmationURL }}`.
+Os templates ativos de convite e recuperação devem usar `{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}&amp;type=invite` ou `type=recovery`, conforme os HTMLs acima. As ações sempre enviam `RedirectTo` com `?next=...`, então o `&amp;` acrescenta parâmetros à query existente. Não use `{{ .ConfirmationURL }}` nesses fluxos: o callback SSR precisa receber `token_hash` e `type` na query para validar por `verifyOtp`, inclusive em outro dispositivo. Não é necessário substituir o SMTP. Links já enviados não mudam quando o template é salvo.
 
 Falhas de contas e de salvamento de fichas do jogador são registradas no servidor como `Account management diagnostic`, sem e-mail, credenciais, tokens ou valores da ficha. Na Vercel, consulte **Project → Logs** (Runtime/Function Logs) e filtre por essa mensagem; `operation`, `stage`, `category`, `errorCode` e `httpStatus` separam listagem, convite, ativação, revogação e falhas de permissão/RPC no salvamento. No callback, `callbackParameters` registra apenas presença/validade booleana de `code`, `token_hash`, `type`, `next` e parâmetros de erro; nenhum valor é gravado. As respostas de envio continuam genéricas quando necessário para evitar enumeração.
 
 Os catálogos TypeScript ficam em `src/data/rpg-catalogs.ts`. Entradas não listadas no documento autoral permanecem vazias, com preenchimento manual disponível; não completar os catálogos por inferência.
 
-Sem a migration de fichas aplicada ou um perfil válido, as operações falham de forma fechada. Convites e revogação no painel requerem a chave administrativa somente no ambiente de servidor. O teste unitário roda com `npm.cmd test`. Testes de integração do Supabase ficam ignorados por padrão; para executá-los, use um projeto **isolado de teste**, contas de mestre/jogador próprias e defina `CRONICAS_ALLOW_SUPABASE_INTEGRATION_TESTS=YES_USE_DEDICATED_TEST_PROJECT`, `SUPABASE_TEST_URL`, `SUPABASE_TEST_PUBLISHABLE_KEY`, `SUPABASE_TEST_MASTER_EMAIL`, `SUPABASE_TEST_MASTER_PASSWORD`, `SUPABASE_TEST_PLAYER_EMAIL` e `SUPABASE_TEST_PLAYER_PASSWORD`. Para o caso opcional de transferência entre duas contas, defina também `SUPABASE_TEST_SECOND_PLAYER_EMAIL` e `SUPABASE_TEST_SECOND_PLAYER_PASSWORD`. Nunca use o projeto de produção nesses testes.
+Sem a migration de fichas aplicada ou um perfil válido, as operações falham de forma fechada. Convites e revogação no painel requerem a chave administrativa somente no ambiente de servidor. O teste unitário roda com `npm.cmd test`. Testes de integração do Supabase ficam ignorados por padrão. O procedimento completo para executar com projeto isolado está em [Testes, verificação e recuperação](docs/arquitetura.md#7-testes-verificação-e-implantação). Nunca use o projeto de produção nesses testes.
 
 `npm.cmd run dev` inicia a aplicação. Login, recuperação e logout usam Supabase Auth; rotas de mestre/jogador verificam sessão e papel no servidor, e RLS protege o banco. Fichas e listas relacionadas são salvas em uma única chamada transacional, sem salvamento automático. Retratos usam o bucket privado; o jogador pode editar manualmente todos os campos de sua própria ficha PJ vinculada.
 

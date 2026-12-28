@@ -1,6 +1,6 @@
 # Changelog
 
-Alterações relevantes do projeto serão registradas aqui. Formato e política de versionamento: **pendentes de definição**.
+Alterações relevantes ficam agrupadas por incremento; a versão publicada é identificada pelo projeto/deploy e o `package.json` mantém a versão de pacote.
 
 ## Não lançado
 
@@ -31,4 +31,5 @@ Alterações relevantes do projeto serão registradas aqui. Formato e política 
 - Incremento 05: removidos avisos e rotas demonstrativas, aprimorados painéis e estados vazios, adicionados cartões responsivos para fichas administrativas, foco e alvos de toque mais claros, além de confirmação de saída com alterações pendentes e bloqueio de salvamento duplicado.
 - Incremento 05.1: editor do jogador permite edição integral da ficha PJ vinculada; a RPC salva nome, idade e mecânicas, enquanto policy e trigger limitam updates à própria ficha e preservam vínculo, tipo, estado, criador e ID.
 - Incremento 05.2: callback SSR diagnostica parâmetros sem registrar valores sensíveis, aceita PKCE code e TokenHash via `verifyOtp`, apresenta erros de links inválidos/expirados e templates de convite/recuperação usam callbacks TokenHash independentes do navegador de origem.
+- Incremento 06: auditoria estática de fronteiras de autorização e dependências; documentação atualizada para matriz de edição integral, callback TokenHash, setup de integração isolado, consultas SQL read-only, concorrência, backup/restore Free e limitações de prontidão. Nenhuma migration ou mudança de produto; RLS remota, testes Supabase e restore continuam pendentes de validação isolada/manual.
 - Registrado em `docs/regras-do-rpg.md` o guia de criação de personagem fornecido pelo responsável, sem alterar a abordagem manual do aplicativo.

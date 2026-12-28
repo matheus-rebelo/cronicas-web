@@ -272,17 +272,21 @@ function readItems(value: unknown): ValidationResult<CharacterItemInput[]> {
     if (!isRecord(row)) return invalid("Item inválido.");
     const itemName = readText(row.itemName, "itemName");
     const details = readText(row.details, "details");
+    const category = readText(row.category, "category");
+    const section = readText(row.section, "section");
     const quantity = readNumericText(row.quantity, "quantity");
     const isEquipped = readBoolean(row.isEquipped, "isEquipped");
     const durabilityCurrent = readNumericText(row.durabilityCurrent, "durabilityCurrent");
     const durabilityMax = readNumericText(row.durabilityMax, "durabilityMax");
     if (!itemName.ok) return invalid(itemName.error);
     if (!details.ok) return invalid(details.error);
+    if (!category.ok) return invalid(category.error);
+    if (!section.ok) return invalid(section.error);
     if (!quantity.ok) return invalid(quantity.error);
     if (!isEquipped.ok) return invalid(isEquipped.error);
     if (!durabilityCurrent.ok) return invalid(durabilityCurrent.error);
     if (!durabilityMax.ok) return invalid(durabilityMax.error);
-    items.push({ itemName: itemName.value, details: details.value, quantity: quantity.value, isEquipped: isEquipped.value, durabilityCurrent: durabilityCurrent.value, durabilityMax: durabilityMax.value });
+    items.push({ itemName: itemName.value, details: details.value, category: category.value, section: section.value, quantity: quantity.value, isEquipped: isEquipped.value, durabilityCurrent: durabilityCurrent.value, durabilityMax: durabilityMax.value });
   }
   return valid(items);
 }

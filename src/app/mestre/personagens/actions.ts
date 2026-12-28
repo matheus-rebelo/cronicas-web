@@ -5,6 +5,7 @@ import { requireRole } from "@/lib/auth/profile";
 import { getCharacterEditorData } from "@/lib/characters/queries";
 import { parseCharacterId, parseMasterCharacterInput } from "@/lib/validation/characters";
 import { createClient } from "@/lib/supabase/server";
+import { encodeCharacterItemDetails } from "@/lib/characters/item-metadata";
 import type { CharacterEditorValue, SaveResult } from "@/types/characters";
 
 function toRpcPlayerData(value: CharacterEditorValue["playerData"]) {
@@ -35,7 +36,7 @@ function toRpcPlayerData(value: CharacterEditorValue["playerData"]) {
 function toRpcItems(value: CharacterEditorValue["items"]) {
   return value.map((item) => ({
     item_name: item.itemName,
-    details: item.details,
+    details: encodeCharacterItemDetails(item),
     quantity: item.quantity,
     is_equipped: item.isEquipped,
     durability_current: item.durabilityCurrent,

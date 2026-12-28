@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/profile";
 import { parseCharacterId, parsePlayerCharacterInput } from "@/lib/validation/characters";
 import { createClient } from "@/lib/supabase/server";
+import { encodeCharacterItemDetails } from "@/lib/characters/item-metadata";
 import type { SaveResult } from "@/types/characters";
 
 export async function savePlayerCharacter(input: unknown): Promise<SaveResult> {
@@ -47,7 +48,7 @@ export async function savePlayerCharacter(input: unknown): Promise<SaveResult> {
       },
       p_items: parsed.value.items.map((item) => ({
         item_name: item.itemName,
-        details: item.details,
+        details: encodeCharacterItemDetails(item),
         quantity: item.quantity,
         is_equipped: item.isEquipped,
         durability_current: item.durabilityCurrent,

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ADDITIONAL_LANGUAGES_BY_MIND, ARMOR_CATALOG, ARMOR_CATALOG_RULES, ATTRIBUTE_CATALOG, CONDITION_CATALOG, CONDITION_GENERAL_RULES, DAMAGE_TYPE_CATALOG, DEFENSE_AND_MOVEMENT_BY_AGILITY, DIALECT_CATALOG, DIE_CATALOG, EQUIPMENT_CATALOG, ETHNIC_GROUP_CATALOG, ETHNICITY_CATALOG, ETHNIC_TALENT_CATALOG, findCatalogEntryByIdOrName, LANGUAGE_CATALOG, learningSkillCatalog, LEARNING_DICE_BY_MIND, ORIGIN_CATALOG, PROFILE_CATALOG, REALM_CATALOG, SERVICE_CATALOG, SHIELD_CATALOG, SHIELD_CATALOG_RULES, SKILL_CATALOG, TRAINING_ABILITY_CATALOG, TRAINING_CATALOG, WEAPON_CATALOG, WEAPON_PROPERTY_CATALOG } from "@/data/rpg-catalogs";
+import { ADDITIONAL_LANGUAGES_BY_MIND, ARMOR_CATALOG_RULES, ATTRIBUTE_CATALOG, CONDITION_CATALOG, CONDITION_GENERAL_RULES, DEFENSE_AND_MOVEMENT_BY_AGILITY, DIALECT_CATALOG, DIE_CATALOG, ETHNIC_GROUP_CATALOG, ETHNICITY_CATALOG, ETHNIC_TALENT_CATALOG, findCatalogEntryByIdOrName, LANGUAGE_CATALOG, learningSkillCatalog, LEARNING_DICE_BY_MIND, ORIGIN_CATALOG, PROFILE_CATALOG, REALM_CATALOG, SERVICE_CATALOG, SHIELD_CATALOG_RULES, SKILL_CATALOG, TRAINING_ABILITY_CATALOG, TRAINING_CATALOG } from "@/data/rpg-catalogs";
 import {
   archiveMasterCharacter,
   deleteMasterCharacter,
@@ -21,7 +21,10 @@ import { InfoHint } from "@/components/ui/info-hint";
 import { SkillEntryEditor } from "@/components/ficha/skill-entry-editor";
 import { SectionCard } from "@/components/ui/section-card";
 import { TrainingAbilityEditor } from "@/components/ficha/training-ability-editor";
-import type { CharacterEditorValue, CharacterProfileOption, ManualSkillEntry } from "@/types/characters";
+import { EquipmentPicker } from "@/components/ficha/equipment-picker";
+import { InventoryItemCard } from "@/components/ficha/inventory-item-card";
+import { inventorySectionForItem, matchInventoryCatalogItem, type InventoryCatalogItem, type InventorySectionKey } from "@/lib/characters/inventory-catalog";
+import type { CharacterEditorValue, CharacterItemInput, CharacterProfileOption, ManualSkillEntry } from "@/types/characters";
 
 const attributeLabels = Object.fromEntries(ATTRIBUTE_CATALOG.map((attribute) => [attribute.id, attribute.label]));
 const profileOptions: CatalogOption[] = PROFILE_CATALOG.map((profile) => ({ value: profile.id, label: profile.name, aliases: [profile.name], description: profile.description }));
@@ -76,47 +79,6 @@ const trainingAbilityOptions: CatalogOption[] = TRAINING_ABILITY_CATALOG.map((ab
     ].filter(Boolean).join("\n\n"),
   };
 });
-const weaponNameCounts = new Map<string, number>();
-for (const weapon of WEAPON_CATALOG) weaponNameCounts.set(weapon.name, (weaponNameCounts.get(weapon.name) ?? 0) + 1);
-const equipmentOptions: CatalogOption[] = [
-  ...EQUIPMENT_CATALOG.map((entry) => ({
-    value: entry.id,
-    label: entry.name,
-    aliases: [entry.name],
-    group: entry.category,
-    description: [entry.category, entry.price ? `Preço de referência: ${entry.price}` : "", entry.description ?? ""].filter(Boolean).join("\n\n"),
-  })),
-  ...WEAPON_CATALOG.map((entry) => ({
-    value: entry.id,
-    label: weaponNameCounts.get(entry.name)! > 1 ? `${entry.name} · ${entry.category}` : entry.name,
-    aliases: weaponNameCounts.get(entry.name)! > 1 ? [] : [entry.name],
-    group: entry.category,
-    description: [
-      `Preço de referência: ${entry.price}`,
-      `Dano: ${entry.damage}`,
-      `Tipo de dano: ${entry.damageType}${DAMAGE_TYPE_CATALOG.find((type) => type.name === entry.damageType) ? ` — ${DAMAGE_TYPE_CATALOG.find((type) => type.name === entry.damageType)?.description}` : ""}`,
-      entry.range ? `Alcance efetivo: ${entry.range}` : "",
-      entry.properties.length ? `Propriedades:\n${entry.properties.map((property) => {
-        const definition = WEAPON_PROPERTY_CATALOG.find((known) => property === known.name || property.startsWith(`${known.name} (`));
-        return definition ? `${definition.name}: ${definition.description}` : property;
-      }).join("\n\n")}` : "Propriedades: —",
-    ].filter(Boolean).join("\n\n"),
-  })),
-  ...ARMOR_CATALOG.map((entry) => ({
-    value: entry.id,
-    label: entry.name,
-    aliases: [entry.name],
-    group: "Armaduras",
-    description: `Preço de referência: ${entry.price}\n\nDurabilidade: ${entry.durability}\n\nAbsorção: ${entry.absorption}\n\nLimite de Absorção: ${entry.absorptionLimit}`,
-  })),
-  ...SHIELD_CATALOG.map((entry) => ({
-    value: entry.id,
-    label: entry.name,
-    aliases: [entry.name],
-    group: "Escudos",
-    description: `Preço de referência: ${entry.price}\n\nDurabilidade: ${entry.durability}\n\nBônus de Bloqueio: ${entry.blockBonus}\n\nFísico mínimo: ${entry.minimumPhysique}`,
-  })),
-];
 const conditionOptions: CatalogOption[] = CONDITION_CATALOG.map((condition) => ({
   value: condition.id,
   label: condition.name,
@@ -145,6 +107,9 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [equipmentPicker, setEquipmentPicker] = useState<{ section: InventorySectionKey | "all"; itemIndex: number | null; category?: string } | null>(null);
+  const [inventorySearch, setInventorySearch] = useState("");
+  const [inventoryCategoryFilter, setInventoryCategoryFilter] = useState("all");
   const isMaster = mode === "mestre";
   const dirty = useMemo(() => JSON.stringify(form) !== savedSnapshot, [form, savedSnapshot]);
 
@@ -218,11 +183,57 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
     setFeedback(null);
   }
 
-  function updateItem(index: number, key: string, value: string | boolean) {
+  function updateItem(index: number, key: keyof CharacterItemInput, value: string | boolean) {
     setForm((current) => ({
       ...current,
       items: current.items.map((item, itemIndex) => itemIndex === index ? { ...item, [key]: value } : item),
 }));
+    setFeedback(null);
+  }
+
+  function selectCatalogItem(entry: InventoryCatalogItem) {
+    if (!equipmentPicker) return;
+    if (equipmentPicker.itemIndex === null) {
+      setForm((current) => ({
+        ...current,
+        items: [...current.items, { itemName: entry.id, details: "", category: "", section: "", quantity: "", isEquipped: false, durabilityCurrent: "", durabilityMax: "" }],
+      }));
+    } else {
+      setForm((current) => ({
+        ...current,
+        items: current.items.map((item, index) => index === equipmentPicker.itemIndex
+          ? { ...item, itemName: entry.id, category: "", section: "" }
+          : item),
+      }));
+    }
+    setEquipmentPicker(null);
+  }
+
+  function addCustomInventoryItem() {
+    if (!equipmentPicker) return;
+    if (equipmentPicker.itemIndex === null) {
+      const section = equipmentPicker.section === "all" ? "inventory" : equipmentPicker.section;
+      setForm((current) => ({
+        ...current,
+        items: [...current.items, { itemName: "", details: "", category: "", section, quantity: "", isEquipped: false, durabilityCurrent: "", durabilityMax: "" }],
+      }));
+    } else {
+      setForm((current) => ({
+        ...current,
+        items: current.items.map((item, index) => {
+          if (index !== equipmentPicker.itemIndex) return item;
+          const match = matchInventoryCatalogItem(item.itemName);
+          const manualName = match.status === "matched" ? match.item.name : item.itemName;
+          const manualCategory = item.category || (match.status === "matched" ? match.item.category : "");
+          return { ...item, itemName: manualName, category: manualCategory, section: equipmentPicker.section === "all" ? inventorySectionForItem(item) : equipmentPicker.section };
+        }),
+      }));
+    }
+    setEquipmentPicker(null);
+  }
+
+  function removeInventoryItem(index: number) {
+    setForm((current) => ({ ...current, items: current.items.filter((_, itemIndex) => itemIndex !== index) }));
     setFeedback(null);
   }
 
@@ -351,6 +362,22 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
     { length: Math.max(4, form.mechanics.originSkillOptions.length) },
     (_, index) => form.mechanics.originSkillOptions[index] ?? "",
   );
+  const itemsBySection: Record<InventorySectionKey, Array<{ item: CharacterEditorValue["items"][number]; index: number }>> = {
+    weapons: [],
+    defense: [],
+    inventory: [],
+  };
+  form.items.forEach((item, index) => itemsBySection[inventorySectionForItem(item)].push({ item, index }));
+  const inventoryCategories = [...new Set(itemsBySection.inventory.map(({ item }) => {
+    const match = matchInventoryCatalogItem(item.itemName);
+    return match.status === "matched" ? match.item.category : item.category.trim() || "Sem categoria";
+  }))];
+  const visibleInventoryItems = itemsBySection.inventory.filter(({ item }) => {
+    const match = matchInventoryCatalogItem(item.itemName);
+    const category = match.status === "matched" ? match.item.category : item.category.trim() || "Sem categoria";
+    const text = `${item.itemName} ${category} ${item.details}`.toLocaleLowerCase();
+    return text.includes(inventorySearch.trim().toLocaleLowerCase()) && (inventoryCategoryFilter === "all" || category === inventoryCategoryFilter);
+  });
 
   return (
     <div className={guideOpen ? "grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(340px,0.8fr)]" : "block"}>
@@ -605,15 +632,13 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
         </div>
       </SectionCard>
 
-      <SectionCard title="Recursos, moedas e modificadores">
-        <p className="mb-4 text-xs text-[var(--muted)]">Valores digitados manualmente. Não há conversão, limite ou efeito automático.</p>
-        <p className="mb-4 text-xs text-[var(--muted)]">Referências: 1 PO = 10 PP = 100 PC; orçamento inicial de equipamentos: 40 PO; dinheiro inicial: 5 PO. Nenhum valor é concedido ou convertido automaticamente.</p>
+      <SectionCard title="Recursos e modificadores">
+        <p className="mb-4 text-xs text-[var(--muted)]">Valores digitados manualmente. Não há limite, efeito ou cálculo automático.</p>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {([
             ["pv", "PV atual"], ["pvMax", "PV máximo (manual)"],
             ["pe", "PE atual"], ["peMax", "PE máximo (manual)"],
             ["pm", "PM atual"], ["pmMax", "PM máximo (manual)"], ["moral", "Moral"],
-            ["copper", "Moedas de cobre"], ["silver", "Moedas de prata"], ["gold", "Moedas de ouro"],
           ] as const).map(([key, label]) => (
             <FormField key={key} id={`resource-${key}`} label={label} value={form.playerData.resources[key]} inputMode="decimal" readOnly={!isMaster && ["pvMax", "peMax", "pmMax"].includes(key)} onChange={(value) => setPlayerData(key, value)} />
           ))}
@@ -623,37 +648,65 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
         </div>
       </SectionCard>
 
-      <SectionCard title="Equipamentos e inventário">
-        <div className="space-y-4">
-          {form.items.map((item, index) => (
-            <div key={index} className="grid gap-3 rounded-lg border border-[var(--border)] p-3 sm:grid-cols-2 lg:grid-cols-3">
-              <CatalogSelectField id={`item-name-${index}`} label="Item / equipamento" value={item.itemName} options={equipmentOptions} onChange={(value) => updateItem(index, "itemName", value)} helpText="O catálogo é uma referência; escolher um item não aplica propriedades, preços ou efeitos automaticamente." />
-              <FormField id={`item-details-${index}`} label="Detalhes" value={item.details} onChange={(value) => updateItem(index, "details", value)} />
-              <FormField id={`item-quantity-${index}`} label="Quantidade" value={item.quantity} inputMode="decimal" onChange={(value) => updateItem(index, "quantity", value)} />
-              <FormField id={`item-durability-current-${index}`} label="Durabilidade atual (manual)" value={item.durabilityCurrent} inputMode="decimal" onChange={(value) => updateItem(index, "durabilityCurrent", value)} />
-              <FormField id={`item-durability-max-${index}`} label="Durabilidade máxima (manual)" value={item.durabilityMax} inputMode="decimal" onChange={(value) => updateItem(index, "durabilityMax", value)} />
-              <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" checked={item.isEquipped} onChange={(event) => updateItem(index, "isEquipped", event.target.checked)} />
-                Equipamento ativo
-              </label>
-              <button type="button" onClick={() => setForm((current) => ({ ...current, items: current.items.filter((_, itemIndex) => itemIndex !== index) }))} className="text-left text-sm text-red-300 hover:text-red-200">Remover item</button>
+      <SectionCard title="Armas">
+        <div className="space-y-3">
+          {itemsBySection.weapons.map(({ item, index }) => <InventoryItemCard key={`${item.itemName}-${index}`} item={item} index={index} onUpdate={updateItem} onRemove={removeInventoryItem} onEditCatalog={(itemIndex) => setEquipmentPicker({ section: "all", itemIndex })} />)}
+          {itemsBySection.weapons.length === 0 ? <p className="text-sm text-[var(--muted)]">Nenhuma arma registrada.</p> : null}
+          <button type="button" onClick={() => setEquipmentPicker({ section: "weapons", itemIndex: null })} className="rounded-md border border-[var(--border)] px-3 py-2 text-sm hover:border-[var(--accent)]">Adicionar arma</button>
+        </div>
+      </SectionCard>
+
+      <SectionCard title="Armaduras e escudos">
+        <div className="space-y-3">
+          {itemsBySection.defense.map(({ item, index }) => <InventoryItemCard key={`${item.itemName}-${index}`} item={item} index={index} onUpdate={updateItem} onRemove={removeInventoryItem} onEditCatalog={(itemIndex) => setEquipmentPicker({ section: "all", itemIndex })} />)}
+          {itemsBySection.defense.length === 0 ? <p className="text-sm text-[var(--muted)]">Nenhuma armadura ou escudo registrado.</p> : null}
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => setEquipmentPicker({ section: "defense", itemIndex: null, category: "Armaduras" })} className="rounded-md border border-[var(--border)] px-3 py-2 text-sm hover:border-[var(--accent)]">Adicionar armadura</button>
+            <button type="button" onClick={() => setEquipmentPicker({ section: "defense", itemIndex: null, category: "Escudos" })} className="rounded-md border border-[var(--border)] px-3 py-2 text-sm hover:border-[var(--accent)]">Adicionar escudo</button>
+          </div>
+          <details className="rounded-md border border-[var(--border)] px-3 py-2">
+            <summary className="cursor-pointer text-xs text-[var(--muted)]">Consultar referência de proteção e reparos</summary>
+            <div className="mt-3 space-y-3 text-xs text-[var(--muted)]">
+              <ul className="list-inside list-disc space-y-1">{ARMOR_CATALOG_RULES.map((rule) => <li key={rule}>{rule}</li>)}</ul>
+              <ul className="list-inside list-disc space-y-1">{SHIELD_CATALOG_RULES.map((rule) => <li key={rule}>{rule}</li>)}</ul>
             </div>
-          ))}
-          <button type="button" onClick={() => setForm((current) => ({ ...current, items: [...current.items, { itemName: "", details: "", quantity: "", isEquipped: false, durabilityCurrent: "", durabilityMax: "" }] }))} className="rounded-md border border-[var(--border)] px-3 py-2 text-sm hover:border-[var(--accent)]">Adicionar item</button>
-          <p className="text-xs text-[var(--muted)]">Catálogo com {EQUIPMENT_CATALOG.length} outros equipamentos, {WEAPON_CATALOG.length} registros de armas, {ARMOR_CATALOG.length} armaduras e {SHIELD_CATALOG.length} escudos. Quantidade, estado de equipado e durabilidade são mantidos manualmente.</p>
-          <details className="rounded-md border border-[var(--border)] px-3 py-2">
-            <summary className="cursor-pointer text-xs text-[var(--muted)]">Referência de preços de serviços (não são itens de inventário)</summary>
-            <div className="mt-2 space-y-1 text-xs">{SERVICE_CATALOG.map((service) => <p key={service.id}><strong>{service.name}</strong> · {service.category} · {service.unit} · {service.price}</p>)}</div>
-          </details>
-          <details className="rounded-md border border-[var(--border)] px-3 py-2">
-            <summary className="cursor-pointer text-xs text-[var(--muted)]">Consultar regras de armaduras</summary>
-            <ul className="mt-2 list-inside list-disc space-y-1 text-xs text-[var(--muted)]">{ARMOR_CATALOG_RULES.map((rule) => <li key={rule}>{rule}</li>)}</ul>
-          </details>
-          <details className="rounded-md border border-[var(--border)] px-3 py-2">
-            <summary className="cursor-pointer text-xs text-[var(--muted)]">Consultar regras de escudos</summary>
-            <ul className="mt-2 list-inside list-disc space-y-1 text-xs text-[var(--muted)]">{SHIELD_CATALOG_RULES.map((rule) => <li key={rule}>{rule}</li>)}</ul>
           </details>
         </div>
+      </SectionCard>
+
+      <SectionCard title="Inventário">
+        <div className="space-y-3">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block text-sm">Pesquisar itens
+              <input type="search" value={inventorySearch} onChange={(event) => setInventorySearch(event.target.value)} className="mt-1.5 w-full rounded-md border border-[var(--border)] bg-black/20 px-3 py-2 text-sm focus:border-[var(--accent)]" />
+            </label>
+            <label className="block text-sm">Filtrar por categoria
+              <select value={inventoryCategoryFilter} onChange={(event) => setInventoryCategoryFilter(event.target.value)} className="mt-1.5 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm">
+                <option value="all">Todas</option>
+                {inventoryCategories.map((category) => <option key={category} value={category}>{category}</option>)}
+              </select>
+            </label>
+          </div>
+          <div className="space-y-2">
+            {visibleInventoryItems.map(({ item, index }) => <InventoryItemCard key={`${item.itemName}-${index}`} item={item} index={index} onUpdate={updateItem} onRemove={removeInventoryItem} onEditCatalog={(itemIndex) => setEquipmentPicker({ section: "all", itemIndex })} />)}
+            {itemsBySection.inventory.length === 0 ? <p className="text-sm text-[var(--muted)]">Nenhum item no inventário.</p> : null}
+            {itemsBySection.inventory.length > 0 && visibleInventoryItems.length === 0 ? <p className="text-sm text-[var(--muted)]">Nenhum item corresponde à pesquisa ou categoria selecionada.</p> : null}
+          </div>
+          <button type="button" onClick={() => setEquipmentPicker({ section: "inventory", itemIndex: null })} className="rounded-md border border-[var(--border)] px-3 py-2 text-sm hover:border-[var(--accent)]">Adicionar item ao inventário</button>
+        </div>
+      </SectionCard>
+
+      <SectionCard title="Riquezas">
+        <p className="mb-3 text-xs text-[var(--muted)]">Registro manual, sem conversões, descontos ou concessões automáticas. Referência: 1 PO = 10 PP = 100 PC; orçamento inicial de equipamentos: 40 PO; dinheiro inicial: 5 PO.</p>
+        <div className="grid gap-3 sm:grid-cols-3">
+          {([
+            ["gold", "Peças de ouro"], ["silver", "Peças de prata"], ["copper", "Peças de cobre"],
+          ] as const).map(([key, label]) => <FormField key={key} id={`wealth-${key}`} label={label} value={form.playerData.resources[key]} inputMode="decimal" onChange={(value) => setPlayerData(key, value)} />)}
+        </div>
+        <details className="mt-3 rounded-md border border-[var(--border)] px-3 py-2">
+          <summary className="cursor-pointer text-xs text-[var(--muted)]">Referência de preços de serviços (não são itens de inventário)</summary>
+          <div className="mt-2 space-y-1 text-xs">{SERVICE_CATALOG.map((service) => <p key={service.id}><strong>{service.name}</strong> · {service.category} · {service.unit} · {service.price}</p>)}</div>
+        </details>
       </SectionCard>
 
       <SectionCard title="Condições">
@@ -702,6 +755,15 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
         ) : null}
       </div>
     </form>
+    {equipmentPicker ? <EquipmentPicker
+      key={`${equipmentPicker.section}:${equipmentPicker.category ?? "all"}`}
+      section={equipmentPicker.section}
+      defaultCategory={equipmentPicker.category}
+      title={equipmentPicker.itemIndex === null ? "Adicionar do catálogo" : "Alterar item"}
+      onSelect={selectCatalogItem}
+      onAddCustom={addCustomInventoryItem}
+      onClose={() => setEquipmentPicker(null)}
+    /> : null}
     {guideOpen ? <CreationGuide onClose={() => setGuideOpen(false)} /> : null}
     </div>
   );

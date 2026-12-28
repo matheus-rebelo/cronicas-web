@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { UserRole } from "@/lib/auth/profile";
 import { emptyCharacterEditorValue, type CharacterEditorValue, type CharacterProfileOption, type CharacterType } from "@/types/characters";
 import { mapCharacterDerived, mapCharacterLanguages, mapCharacterResources, mapTrainingAbilities } from "@/lib/characters/mappers";
+import { decodeCharacterItemDetails } from "@/lib/characters/item-metadata";
 
 function text(value: unknown) {
   if (typeof value === "string") return value;
@@ -148,14 +149,19 @@ export async function getCharacterEditorData(
       },
       portraitPath: playerData?.portrait_path ?? null,
       portraitUrl: null,
-      items: (itemResult.data ?? []).map((item) => ({
-        itemName: item.item_name,
-        details: item.details,
-        quantity: item.quantity === null ? "" : String(item.quantity),
-        isEquipped: item.is_equipped,
-        durabilityCurrent: item.durability_current === null ? "" : String(item.durability_current),
-        durabilityMax: item.durability_max === null ? "" : String(item.durability_max),
-      })),
+      items: (itemResult.data ?? []).map((item) => {
+        const metadata = decodeCharacterItemDetails(item.details);
+        return {
+          itemName: item.item_name,
+          details: metadata.details,
+          category: metadata.category,
+          section: metadata.section,
+          quantity: item.quantity === null ? "" : String(item.quantity),
+          isEquipped: item.is_equipped,
+          durabilityCurrent: item.durability_current === null ? "" : String(item.durability_current),
+          durabilityMax: item.durability_max === null ? "" : String(item.durability_max),
+        };
+      }),
       conditions: (conditionResult.data ?? []).map((condition) => ({
         conditionName: condition.condition_name,
         intensity: condition.intensity,

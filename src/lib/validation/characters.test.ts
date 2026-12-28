@@ -92,13 +92,13 @@ describe("character input validation", () => {
   it("preserves catalog identifiers, custom inventory values, conditions, and numeric zero", () => {
     const result = parseMasterCharacterInput({
       ...emptyCharacterEditorValue,
-      items: [{ itemName: "espada-longa", details: "anotação", quantity: "1", isEquipped: true, durabilityCurrent: "0", durabilityMax: "0" }],
+      items: [{ itemName: "espada-longa", details: "anotação", category: "Armas Pesadas", section: "weapons", quantity: "1", isEquipped: true, durabilityCurrent: "0", durabilityMax: "0" }],
       conditions: [{ conditionName: "sangrando", intensity: "1", details: "registrado manualmente" }],
     });
 
     expect(result.ok).toBe(true);
     if (result.ok) {
-      expect(result.value.items[0]).toEqual({ itemName: "espada-longa", details: "anotação", quantity: "1", isEquipped: true, durabilityCurrent: "0", durabilityMax: "0" });
+      expect(result.value.items[0]).toEqual({ itemName: "espada-longa", details: "anotação", category: "Armas Pesadas", section: "weapons", quantity: "1", isEquipped: true, durabilityCurrent: "0", durabilityMax: "0" });
       expect(result.value.conditions[0]).toEqual({ conditionName: "sangrando", intensity: "1", details: "registrado manualmente" });
     }
   });
@@ -106,7 +106,7 @@ describe("character input validation", () => {
   it("preserves zero values as entered and distinct from empty fields", () => {
     const result = parsePlayerCharacterInput({
       playerData: { ...emptyCharacterEditorValue.playerData, resources: { ...emptyCharacterEditorValue.playerData.resources, pv: "0", pvMax: "0" } },
-      items: [{ itemName: "", details: "", quantity: "0", isEquipped: false, durabilityCurrent: "0", durabilityMax: "0" }],
+      items: [{ itemName: "", details: "", category: "", section: "", quantity: "0", isEquipped: false, durabilityCurrent: "0", durabilityMax: "0" }],
       conditions: [],
     });
 

@@ -73,6 +73,8 @@ export type PlayerDataInput = {
 export type CharacterItemInput = {
   itemName: string;
   details: string;
+  category: string;
+  section: string;
   quantity: string;
   isEquipped: boolean;
   durabilityCurrent: string;

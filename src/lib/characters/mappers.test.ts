@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { mapCharacterDerived, mapCharacterLanguages, mapCharacterResources, mapTrainingAbilities } from "./mappers";
+import { decodeCharacterItemDetails, encodeCharacterItemDetails } from "./item-metadata";
 
 describe("character persistence mappings", () => {
   it("loads zero-valued current and maximum resources without turning them into empty fields", () => {
@@ -39,5 +40,13 @@ describe("character persistence mappings", () => {
       additionalLanguages: ["imperial", "galanor", "Idioma personalizado"],
     });
     expect(mapCharacterLanguages(undefined)).toEqual({ imperialKnown: false, nativeDialect: "", additionalLanguages: [] });
+  });
+
+  it("round-trips custom inventory category metadata without changing legacy details", () => {
+    const custom = { category: "Ferramentas de exploração", section: "inventory", details: "Feito sob medida" };
+    expect(decodeCharacterItemDetails(encodeCharacterItemDetails(custom))).toEqual(custom);
+    expect(decodeCharacterItemDetails("nota anterior de inventário")).toEqual({ category: "", section: "", details: "nota anterior de inventário" });
+    const ordinaryJsonText = JSON.stringify({ category: "não é envelope", details: "conteúdo legado" });
+    expect(decodeCharacterItemDetails(ordinaryJsonText).details).toBe(ordinaryJsonText);
   });
 });

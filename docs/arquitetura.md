@@ -86,10 +86,13 @@ erDiagram
 - Mestre acessa fichas de seu escopo; jogador lê somente personagem cujo vínculo corresponde ao próprio `auth.uid()`.
 - Alterações estruturais e mecânicas ficam restritas ao mestre conforme a matriz do README. Escritas de jogador limitam-se a dados permitidos e personagens vinculados.
 - `gm_notes` não tem política de leitura/escrita para jogador. Não enviar notas privadas ao cliente, nem mesmo filtradas pela interface.
-- Jogador não pode alterar seu papel. Convite e revogação usam o Supabase Auth Admin exclusivamente em módulos/ações de servidor, depois de `requireRole("mestre")`; a chave `SUPABASE_SERVICE_ROLE_KEY` não é enviada ao navegador.
-- Convites aceitos usam o callback de Auth, definem senha e recebem papel jogador pelo trigger. Revogação remove a conta Auth/perfil; `characters.player_id` usa `ON DELETE SET NULL`, preservando fichas e dados relacionados.
+- Jogador não pode alterar seu papel. Convite, status Auth e revogação usam o Supabase Auth Admin exclusivamente em módulos/ações de servidor, depois de `requireRole("mestre")`; a chave `SUPABASE_SERVICE_ROLE_KEY` não é enviada ao navegador. Consultas de `profiles` usam o cliente SSR autenticado do mestre e as policies existentes.
+- Convites aceitos validam `token_hash`/tipo pelo callback, conferem a identidade da sessão e o perfil `jogador`; eventual sessão anterior de outro usuário é substituída somente depois da validação do token e sinalizada na tela. A configuração inicial atualiza a conta Auth existente, não cria outra conta.
+- `auth.users.app_metadata.erberus_account_status` registra `pending`/`active`; `erberus_activated_at` guarda o instante de ativação. Depois da validação do token pelo callback, `erberus_activation_verified_at` fornece evidência server-side, limitada a uma hora, exigida além da sessão pela página/ação. Ausência/valor inesperado é `inconsistent`, nunca inferido como ativo por `email_confirmed_at`. É metadado administrativo do Auth, sem migration de banco.
+- Reenvio para conta pendente/inconsistente usa o endpoint suportado de recuperação do Auth com callback para ativação, sem apagar/recriar usuário. Para contas ativas o mesmo endpoint usa o callback normal de redefinição.
+- Revogação confirma perfil jogador por SSR/RLS, confirma o usuário Auth, remove pelo Admin API e consulta novamente para confirmar remoção. A FK remove o perfil e define `characters.player_id` como `NULL`; fichas/dados continuam presentes.
 
-O RLS de linhas não resolve sozinho permissões por coluna. A separação entre `characters` e `character_player_data` e a RPC transacional reduzem esse risco; a matriz e as policies atuais negam escrita estrutural ao jogador, inclusive por acesso direto ao Supabase. Convites, leitura administrativa da lista Auth e revogação usam `SUPABASE_SERVICE_ROLE_KEY` exclusivamente no servidor, após checagem de papel mestre.
+O RLS de linhas não resolve sozinho permissões por coluna. A separação entre `characters` e `character_player_data` e a RPC transacional reduzem esse risco; a matriz e as policies atuais negam escrita estrutural ao jogador, inclusive por acesso direto ao Supabase. Listagem Auth, convite e operações administrativas usam `SUPABASE_SERVICE_ROLE_KEY` exclusivamente no servidor, após checagem de papel mestre; não há flexibilização das policies.
 
 ### Políticas RLS conceituais
 

@@ -12,6 +12,7 @@ export function readAuthCallbackCredential(searchParams: Pick<URLSearchParams, "
   return null;
 }
 
-export function authCallbackDestination(requestedNext: string | null): "/login" | "/login/redefinir-senha" {
-  return requestedNext === "/login/redefinir-senha" ? requestedNext : "/login";
+export function authCallbackDestination(requestedNext: string | null): "/login" | "/login/redefinir-senha" | "/login/ativar" {
+  if (requestedNext === "/login/redefinir-senha" || requestedNext === "/login/ativar") return requestedNext;
+  return "/login";
 }

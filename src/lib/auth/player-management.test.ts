@@ -19,7 +19,7 @@ describe("player invitation validation and minimal Auth metadata", () => {
     const originalSiteUrl = process.env.NEXT_PUBLIC_SITE_URL;
     try {
       process.env.NEXT_PUBLIC_SITE_URL = "https://cronicas-web-seven.vercel.app";
-      expect(playerInviteRedirect()).toBe("https://cronicas-web-seven.vercel.app/auth/callback?next=/login/redefinir-senha");
+      expect(playerInviteRedirect()).toBe("https://cronicas-web-seven.vercel.app/auth/callback?next=/login/ativar");
     } finally {
       if (originalSiteUrl === undefined) delete process.env.NEXT_PUBLIC_SITE_URL;
       else process.env.NEXT_PUBLIC_SITE_URL = originalSiteUrl;
@@ -38,7 +38,7 @@ describe("player invitation validation and minimal Auth metadata", () => {
     expect(adminClient).toContain('import "server-only"');
     expect(adminClient).toContain("process.env.SUPABASE_SERVICE_ROLE_KEY");
     expect(adminClient).not.toContain("NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY");
-    expect(actions.match(/await requireRole\("mestre"\)/g)?.length).toBe(3);
+    expect(actions.match(/await requireRole\("mestre"\)/g)?.length).toBe(5);
   });
 
   it("retains the default-player Auth trigger and server-only admin operations", () => {
@@ -53,7 +53,7 @@ describe("player invitation validation and minimal Auth metadata", () => {
     expect(adminClient).toContain('import "server-only"');
     expect(adminClient).toContain("process.env.SUPABASE_SERVICE_ROLE_KEY");
     expect(adminClient).not.toContain("NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY");
-    expect(actions.match(/await requireRole\("mestre"\)/g)?.length).toBe(3);
+    expect(actions.match(/await requireRole\("mestre"\)/g)?.length).toBe(5);
     expect(actions).toContain("admin.auth.admin.deleteUser(playerId)");
     expect(actions).toContain("update({ player_id: playerId, updated_at:");
     expect(directory).toContain('import { createClient } from "@/lib/supabase/server"');

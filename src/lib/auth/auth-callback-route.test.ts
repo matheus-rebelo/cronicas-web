@@ -4,10 +4,23 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const authMocks = vi.hoisted(() => ({
   exchangeCodeForSession: vi.fn(),
   verifyOtp: vi.fn(),
+  getClaims: vi.fn(),
+  signOut: vi.fn(),
+}));
+const routeMocks = vi.hoisted(() => ({
+  profileLookup: vi.fn(),
+  getUserById: vi.fn(),
+  updateUserById: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
-  createClient: vi.fn(async () => ({ auth: authMocks })),
+  createClient: vi.fn(async () => ({
+    auth: authMocks,
+    from: vi.fn(() => ({ select: vi.fn(() => ({ eq: vi.fn(() => ({ maybeSingle: routeMocks.profileLookup })) })) })),
+  })),
+}));
+vi.mock("@/lib/supabase/admin", () => ({
+  createAdminClient: vi.fn(() => ({ auth: { admin: { getUserById: routeMocks.getUserById, updateUserById: routeMocks.updateUserById } } })),
 }));
 vi.mock("@/lib/auth/auth-diagnostics", () => ({ logAuthDiagnostic: vi.fn() }));
 
@@ -18,8 +31,14 @@ const originalSiteUrl = process.env.NEXT_PUBLIC_SITE_URL;
 describe("auth callback redirects", () => {
   beforeEach(() => {
     process.env.NEXT_PUBLIC_SITE_URL = "https://cronicas-web-seven.vercel.app";
-    authMocks.exchangeCodeForSession.mockResolvedValue({ error: null });
-    authMocks.verifyOtp.mockResolvedValue({ error: null });
+    const user = { id: "player-id" };
+    authMocks.exchangeCodeForSession.mockResolvedValue({ data: { user, session: { user } }, error: null });
+    authMocks.verifyOtp.mockResolvedValue({ data: { user, session: { user } }, error: null });
+    authMocks.getClaims.mockResolvedValue({ data: { claims: { sub: "player-id" } }, error: null });
+    authMocks.signOut.mockResolvedValue({ error: null });
+    routeMocks.profileLookup.mockResolvedValue({ data: { id: "player-id", role: "jogador" }, error: null });
+    routeMocks.getUserById.mockResolvedValue({ data: { user: { id: "player-id", app_metadata: {} } }, error: null });
+    routeMocks.updateUserById.mockImplementation(async (id, attributes) => ({ data: { user: { id, app_metadata: attributes.app_metadata } }, error: null }));
   });
 
   afterEach(() => {
@@ -44,5 +63,27 @@ describe("auth callback redirects", () => {
 
     const response = await GET(request);
     expect(response.headers.get("location")).toBe("https://cronicas-web-seven.vercel.app/login?auth_error=callback");
+  });
+
+  it("validates an invite and explicitly reports when it replaced another session", async () => {
+    authMocks.getClaims
+      .mockResolvedValueOnce({ data: { claims: { sub: "master-id" } }, error: null })
+      .mockResolvedValueOnce({ data: { claims: { sub: "player-id" } }, error: null });
+    authMocks.verifyOtp.mockResolvedValueOnce({ data: { user: { id: "player-id" }, session: { user: { id: "player-id" } } }, error: null });
+
+    const request = new NextRequest("https://team-preview.example.invalid/auth/callback?token_hash=secret-test-value&type=invite");
+    const response = await GET(request);
+
+    expect(response.headers.get("location")).toBe("https://cronicas-web-seven.vercel.app/login/ativar?session_conflict=1");
+    expect(routeMocks.updateUserById).toHaveBeenCalledWith("player-id", expect.objectContaining({
+      app_metadata: expect.objectContaining({ erberus_account_status: "pending" }),
+    }));
+  });
+
+  it("routes invalid invitation tokens to the activation error page", async () => {
+    authMocks.verifyOtp.mockResolvedValueOnce({ error: { code: "otp_expired", status: 403 } });
+    const request = new NextRequest("https://team-preview.example.invalid/auth/callback?token_hash=secret-test-value&type=invite");
+    const response = await GET(request);
+    expect(response.headers.get("location")).toBe("https://cronicas-web-seven.vercel.app/login/ativar?status=invalid");
   });
 });

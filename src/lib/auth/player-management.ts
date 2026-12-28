@@ -1,4 +1,4 @@
-import { getSiteUrl } from "../site-url";
+import { accountActivationCallbackUrl } from "./account-activation";
 
 export type ValidPlayerInvite = { email: string; displayName: string };
 export type PlayerInviteValidation = { ok: true; value: ValidPlayerInvite } | { ok: false; error: string };
@@ -14,7 +14,7 @@ export function validatePlayerInvite(emailValue: unknown, displayNameValue: unkn
 }
 
 export function playerInviteRedirect(): string {
-  return getSiteUrl("/auth/callback?next=/login/redefinir-senha");
+  return accountActivationCallbackUrl();
 }
 
 export function readPlayerDisplayName(metadata: unknown): string | null {

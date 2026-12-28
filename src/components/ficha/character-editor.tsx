@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ADDITIONAL_LANGUAGES_BY_MIND, ARMOR_CATALOG, ARMOR_CATALOG_RULES, ATTRIBUTE_CATALOG, CONDITION_CATALOG, CONDITION_GENERAL_RULES, DAMAGE_TYPE_CATALOG, DEFENSE_AND_MOVEMENT_BY_AGILITY, DIALECT_CATALOG, DIE_CATALOG, EQUIPMENT_CATALOG, ETHNIC_GROUP_CATALOG, ETHNICITY_CATALOG, ETHNIC_TALENT_CATALOG, findCatalogEntryByIdOrName, LANGUAGE_CATALOG, learningSkillCatalog, LEARNING_DICE_BY_MIND, ORIGIN_CATALOG, PROFILE_CATALOG, REALM_CATALOG, SERVICE_CATALOG, SHIELD_CATALOG, SHIELD_CATALOG_RULES, SKILL_CATALOG, TALENT_CATALOG, TRAINING_ABILITY_CATALOG, TRAINING_CATALOG, WEAPON_CATALOG, WEAPON_PROPERTY_CATALOG } from "@/data/rpg-catalogs";
+import { ADDITIONAL_LANGUAGES_BY_MIND, ARMOR_CATALOG, ARMOR_CATALOG_RULES, ATTRIBUTE_CATALOG, CONDITION_CATALOG, CONDITION_GENERAL_RULES, DAMAGE_TYPE_CATALOG, DEFENSE_AND_MOVEMENT_BY_AGILITY, DIALECT_CATALOG, DIE_CATALOG, EQUIPMENT_CATALOG, ETHNIC_GROUP_CATALOG, ETHNICITY_CATALOG, ETHNIC_TALENT_CATALOG, findCatalogEntryByIdOrName, LANGUAGE_CATALOG, learningSkillCatalog, LEARNING_DICE_BY_MIND, ORIGIN_CATALOG, PROFILE_CATALOG, REALM_CATALOG, SERVICE_CATALOG, SHIELD_CATALOG, SHIELD_CATALOG_RULES, SKILL_CATALOG, TRAINING_ABILITY_CATALOG, TRAINING_CATALOG, WEAPON_CATALOG, WEAPON_PROPERTY_CATALOG } from "@/data/rpg-catalogs";
 import {
   archiveMasterCharacter,
   deleteMasterCharacter,
@@ -50,7 +50,6 @@ const skillOptions: CatalogOption[] = SKILL_CATALOG.map((entry) => ({
   group: `${attributeLabels[entry.attribute]} · ${entry.category === "marcial" ? "Marcial" : "Geral"}`,
   description: `${entry.description}${entry.specialty ? " Registre a área de atuação no próprio nome, por exemplo: Ofício (Ferraria)." : ""}`,
 }));
-const talentOptions: CatalogOption[] = TALENT_CATALOG.map((entry) => ({ value: entry.name, label: entry.name, description: entry.description }));
 const ethnicSkillOption = (id: string): CatalogOption | undefined => skillOptions.find((option) => option.value === id);
 const trackOptions: CatalogOption[] = TRAINING_CATALOG.map((entry) => ({
   value: entry.id,
@@ -527,19 +526,6 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
         ) : null}
         <div className="mt-4">
           <CatalogSelectField id="profile-ability" label="Habilidade de perfil (registro manual)" value={form.mechanics.profileAbility} options={profileAbilityOptions} readOnly={!isMaster} onChange={(value) => setMechanicsText("profileAbility", value)} helpText="A seleção do perfil não altera esta habilidade automaticamente." />
-        </div>
-      </SectionCard>
-
-      <SectionCard title="Talentos">
-        <div className="space-y-4">
-          <CatalogEntryList id="talent" label="Talentos registrados" values={form.mechanics.talentSelections} options={talentOptions} readOnly={!isMaster} onChange={isMaster ? (values) => setMechanicsStrings("talentSelections", values) : undefined} />
-          {form.mechanics.legacyTalents ? (
-            <details className="rounded-md border border-[var(--border)] px-3 py-2">
-              <summary className="cursor-pointer text-xs text-[var(--muted)]">Talentos anteriores preservados</summary>
-              <FormField id="legacy-talents" label="Registros existentes" value={form.mechanics.legacyTalents} multiline readOnly />
-            </details>
-          ) : null}
-          {TALENT_CATALOG.length === 0 ? <p className="text-xs text-[var(--muted)]">O documento disponível não contém o catálogo completo de talentos. Valores existentes permanecem preservados.</p> : null}
         </div>
       </SectionCard>
 

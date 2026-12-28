@@ -4,6 +4,8 @@ import {
   ADDITIONAL_LANGUAGES_BY_MIND,
   DIALECT_CATALOG,
   DIE_CATALOG,
+  DAMAGE_TYPE_CATALOG,
+  EQUIPMENT_CATALOG,
   ETHNIC_GROUP_CATALOG,
   ETHNICITY_CATALOG,
   ETHNIC_TALENT_CATALOG,
@@ -16,6 +18,15 @@ import {
   PROFILE_CATALOG,
   REALM_CATALOG,
   SKILL_CATALOG,
+  ARMOR_CATALOG,
+  CONDITION_CATALOG,
+  CONDITION_GENERAL_RULES,
+  SERVICE_CATALOG,
+  SHIELD_CATALOG,
+  SHIELD_CATALOG_RULES,
+  WEAPON_CATALOG,
+  WEAPON_PROPERTY_CATALOG,
+  ARMOR_CATALOG_RULES,
   TALENT_CATALOG,
   TRAINING_ABILITY_CATALOG,
   TRAINING_CATALOG,
@@ -118,6 +129,39 @@ describe("documented character creation catalogs", () => {
 
   it("provides only the documented additional-language reference by Mind", () => {
     expect(ADDITIONAL_LANGUAGES_BY_MIND).toEqual({ d4: 0, d6: 1, d8: 2, d10: 3, d12: 4 });
+  });
+
+  it("keeps equipment, weapon, armor, shield, and service entries uniquely identified with prices", () => {
+    expect(EQUIPMENT_CATALOG).toHaveLength(166);
+    expect(WEAPON_CATALOG).toHaveLength(36);
+    expect(DAMAGE_TYPE_CATALOG.map((type) => type.name)).toEqual(["Cortante", "Perfurante", "Contundente"]);
+    expect(WEAPON_CATALOG.every((weapon) => DAMAGE_TYPE_CATALOG.some((type) => type.name === weapon.damageType))).toBe(true);
+    expect(ARMOR_CATALOG).toHaveLength(9);
+    expect(SHIELD_CATALOG).toHaveLength(3);
+    expect(SERVICE_CATALOG).toHaveLength(23);
+    for (const catalog of [EQUIPMENT_CATALOG, WEAPON_CATALOG, ARMOR_CATALOG, SHIELD_CATALOG, SERVICE_CATALOG]) {
+      expect(new Set(catalog.map((entry) => entry.id)).size).toBe(catalog.length);
+      expect(catalog.every((entry) => entry.name.trim() && entry.price.trim())).toBe(true);
+    }
+    expect(WEAPON_CATALOG.filter((weapon) => weapon.name === "Adaga").map((weapon) => weapon.damage)).toEqual(["1d4", "1d6"]);
+    const unlistedWeaponProperties = [...new Set(WEAPON_CATALOG.flatMap((weapon) => weapon.properties).filter((property) => !WEAPON_PROPERTY_CATALOG.some((known) => property === known.name || property.startsWith(`${known.name} (`))))];
+    expect(WEAPON_PROPERTY_CATALOG).toHaveLength(7);
+    expect(unlistedWeaponProperties).toEqual(["Uma Mão"]);
+    expect(ARMOR_CATALOG.find((armor) => armor.id === "armadura-completa")).toMatchObject({ durability: 30, absorption: 7, absorptionLimit: 14 });
+    expect(SHIELD_CATALOG.find((shield) => shield.id === "escudo-pesado")).toMatchObject({ durability: 8, blockBonus: "+3", minimumPhysique: "d8" });
+    expect(ARMOR_CATALOG_RULES.length).toBeGreaterThan(0);
+    expect(SHIELD_CATALOG_RULES.length).toBeGreaterThan(0);
+  });
+
+  it("keeps condition names, categories, intensity data, and references consultative", () => {
+    expect(CONDITION_CATALOG).toHaveLength(25);
+    expect(new Set(CONDITION_CATALOG.map((condition) => condition.id)).size).toBe(CONDITION_CATALOG.length);
+    expect(CONDITION_CATALOG.every((condition) => condition.name.trim() && condition.category.trim() && condition.description.trim() && condition.effects.length > 0)).toBe(true);
+    expect(CONDITION_CATALOG.find((condition) => condition.id === "sangrando")?.intensityLevels?.map((level) => level.effect)).toEqual([
+      "—", "1 PV por turno", "2 PV por turno", "3 PV por turno", "4 PV por turno",
+    ]);
+    expect(CONDITION_CATALOG.find((condition) => condition.id === "exausto")?.intensityLevels).toHaveLength(6);
+    expect(CONDITION_GENERAL_RULES.length).toBeGreaterThan(0);
   });
 
   it("keeps training tracks and abilities uniquely identified and cross-referenced", () => {

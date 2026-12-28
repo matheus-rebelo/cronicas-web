@@ -52,8 +52,8 @@ describe.skipIf(!explicitlyEnabled)("character persistence and RLS (dedicated Su
           },
         },
         p_player_data: { appearance: "initial test", pv: "manual", pv_max: "manual max" },
-        p_items: [],
-        p_conditions: [],
+        p_items: [{ item_name: "espada-longa", details: "manual inventory note", quantity: "1", is_equipped: true, durability_current: "0", durability_max: "0" }],
+        p_conditions: [{ condition_name: "sangrando", intensity: "1", details: "manual condition note" }],
         p_gm_notes: ["private integration note"],
       });
       if (result.error || typeof result.data !== "string") throw new Error("Unable to create integration fixture.");
@@ -94,6 +94,10 @@ describe.skipIf(!explicitlyEnabled)("character persistence and RLS (dedicated Su
     expect(details.data?.appearance).toBe("initial test");
     expect(details.data?.pv_current).toBe("manual");
     expect(details.data?.pv_max).toBe("manual max");
+    const items = await master.from("character_items").select("item_name, details, quantity, is_equipped, durability_current, durability_max").eq("character_id", pjId).single();
+    expect(items.data).toEqual({ item_name: "espada-longa", details: "manual inventory note", quantity: 1, is_equipped: true, durability_current: 0, durability_max: 0 });
+    const conditions = await master.from("character_conditions").select("condition_name, intensity, details").eq("character_id", pjId).single();
+    expect(conditions.data).toEqual({ condition_name: "sangrando", intensity: "1", details: "manual condition note" });
   });
 
   it("limits player queries to the linked PJ and hides NPCs and GM notes", async () => {

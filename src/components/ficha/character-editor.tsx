@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ADDITIONAL_LANGUAGES_BY_MIND, ATTRIBUTE_CATALOG, DEFENSE_AND_MOVEMENT_BY_AGILITY, DIALECT_CATALOG, DIE_CATALOG, ETHNIC_GROUP_CATALOG, ETHNICITY_CATALOG, ETHNIC_TALENT_CATALOG, findCatalogEntryByIdOrName, LANGUAGE_CATALOG, learningSkillCatalog, LEARNING_DICE_BY_MIND, ORIGIN_CATALOG, PROFILE_CATALOG, REALM_CATALOG, SKILL_CATALOG, TALENT_CATALOG, TRAINING_ABILITY_CATALOG, TRAINING_CATALOG } from "@/data/rpg-catalogs";
+import { ADDITIONAL_LANGUAGES_BY_MIND, ARMOR_CATALOG, ARMOR_CATALOG_RULES, ATTRIBUTE_CATALOG, CONDITION_CATALOG, CONDITION_GENERAL_RULES, DAMAGE_TYPE_CATALOG, DEFENSE_AND_MOVEMENT_BY_AGILITY, DIALECT_CATALOG, DIE_CATALOG, EQUIPMENT_CATALOG, ETHNIC_GROUP_CATALOG, ETHNICITY_CATALOG, ETHNIC_TALENT_CATALOG, findCatalogEntryByIdOrName, LANGUAGE_CATALOG, learningSkillCatalog, LEARNING_DICE_BY_MIND, ORIGIN_CATALOG, PROFILE_CATALOG, REALM_CATALOG, SERVICE_CATALOG, SHIELD_CATALOG, SHIELD_CATALOG_RULES, SKILL_CATALOG, TALENT_CATALOG, TRAINING_ABILITY_CATALOG, TRAINING_CATALOG, WEAPON_CATALOG, WEAPON_PROPERTY_CATALOG } from "@/data/rpg-catalogs";
 import {
   archiveMasterCharacter,
   deleteMasterCharacter,
@@ -77,6 +77,61 @@ const trainingAbilityOptions: CatalogOption[] = TRAINING_ABILITY_CATALOG.map((ab
     ].filter(Boolean).join("\n\n"),
   };
 });
+const weaponNameCounts = new Map<string, number>();
+for (const weapon of WEAPON_CATALOG) weaponNameCounts.set(weapon.name, (weaponNameCounts.get(weapon.name) ?? 0) + 1);
+const equipmentOptions: CatalogOption[] = [
+  ...EQUIPMENT_CATALOG.map((entry) => ({
+    value: entry.id,
+    label: entry.name,
+    aliases: [entry.name],
+    group: entry.category,
+    description: [entry.category, entry.price ? `Preço de referência: ${entry.price}` : "", entry.description ?? ""].filter(Boolean).join("\n\n"),
+  })),
+  ...WEAPON_CATALOG.map((entry) => ({
+    value: entry.id,
+    label: weaponNameCounts.get(entry.name)! > 1 ? `${entry.name} · ${entry.category}` : entry.name,
+    aliases: weaponNameCounts.get(entry.name)! > 1 ? [] : [entry.name],
+    group: entry.category,
+    description: [
+      `Preço de referência: ${entry.price}`,
+      `Dano: ${entry.damage}`,
+      `Tipo de dano: ${entry.damageType}${DAMAGE_TYPE_CATALOG.find((type) => type.name === entry.damageType) ? ` — ${DAMAGE_TYPE_CATALOG.find((type) => type.name === entry.damageType)?.description}` : ""}`,
+      entry.range ? `Alcance efetivo: ${entry.range}` : "",
+      entry.properties.length ? `Propriedades:\n${entry.properties.map((property) => {
+        const definition = WEAPON_PROPERTY_CATALOG.find((known) => property === known.name || property.startsWith(`${known.name} (`));
+        return definition ? `${definition.name}: ${definition.description}` : property;
+      }).join("\n\n")}` : "Propriedades: —",
+    ].filter(Boolean).join("\n\n"),
+  })),
+  ...ARMOR_CATALOG.map((entry) => ({
+    value: entry.id,
+    label: entry.name,
+    aliases: [entry.name],
+    group: "Armaduras",
+    description: `Preço de referência: ${entry.price}\n\nDurabilidade: ${entry.durability}\n\nAbsorção: ${entry.absorption}\n\nLimite de Absorção: ${entry.absorptionLimit}`,
+  })),
+  ...SHIELD_CATALOG.map((entry) => ({
+    value: entry.id,
+    label: entry.name,
+    aliases: [entry.name],
+    group: "Escudos",
+    description: `Preço de referência: ${entry.price}\n\nDurabilidade: ${entry.durability}\n\nBônus de Bloqueio: ${entry.blockBonus}\n\nFísico mínimo: ${entry.minimumPhysique}`,
+  })),
+];
+const conditionOptions: CatalogOption[] = CONDITION_CATALOG.map((condition) => ({
+  value: condition.id,
+  label: condition.name,
+  aliases: [condition.name],
+  group: condition.category,
+  description: [
+    condition.description,
+    condition.effects.length ? `Efeitos documentados:\n${condition.effects.map((effect) => `• ${effect}`).join("\n")}` : "",
+    condition.intensityLevels?.length ? `Intensidades documentadas:\n${condition.intensityLevels.map((level) => `• ${level.level} — ${level.name}: ${level.effect}`).join("\n")}` : "",
+    condition.duration ? `Duração: ${condition.duration}` : "",
+    condition.removal ? `Remoção: ${condition.removal}` : "",
+    condition.rules?.length ? `Observações:\n${condition.rules.map((rule) => `• ${rule}`).join("\n")}` : "",
+  ].filter(Boolean).join("\n\n"),
+}));
 
 type CharacterEditorProps = {
   initial: CharacterEditorValue;
@@ -577,7 +632,7 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
             <FormField key={key} id={`resource-${key}`} label={label} value={form.playerData.resources[key]} inputMode="decimal" readOnly={!isMaster && ["pvMax", "peMax", "pmMax"].includes(key)} onChange={(value) => setPlayerData(key, value)} />
           ))}
           <div className="sm:col-span-2 lg:col-span-4">
-            <FormField id="resource-modifiers" label="Modificadores / observações" value={form.playerData.resources.modifiers} multiline onChange={(value) => setPlayerData("modifiers", value)} />
+            <FormField id="resource-modifiers" label="Modificadores / observações (registro manual)" value={form.playerData.resources.modifiers} multiline onChange={(value) => setPlayerData("modifiers", value)} helpText="Registre valores, origem e observações manualmente. A ficha não aplica modificadores nem recalcula recursos." />
           </div>
         </div>
       </SectionCard>
@@ -586,7 +641,7 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
         <div className="space-y-4">
           {form.items.map((item, index) => (
             <div key={index} className="grid gap-3 rounded-lg border border-[var(--border)] p-3 sm:grid-cols-2 lg:grid-cols-3">
-              <FormField id={`item-name-${index}`} label="Item / equipamento" value={item.itemName} onChange={(value) => updateItem(index, "itemName", value)} />
+              <CatalogSelectField id={`item-name-${index}`} label="Item / equipamento" value={item.itemName} options={equipmentOptions} onChange={(value) => updateItem(index, "itemName", value)} helpText="O catálogo é uma referência; escolher um item não aplica propriedades, preços ou efeitos automaticamente." />
               <FormField id={`item-details-${index}`} label="Detalhes" value={item.details} onChange={(value) => updateItem(index, "details", value)} />
               <FormField id={`item-quantity-${index}`} label="Quantidade" value={item.quantity} inputMode="decimal" onChange={(value) => updateItem(index, "quantity", value)} />
               <FormField id={`item-durability-current-${index}`} label="Durabilidade atual (manual)" value={item.durabilityCurrent} inputMode="decimal" onChange={(value) => updateItem(index, "durabilityCurrent", value)} />
@@ -599,6 +654,19 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
             </div>
           ))}
           <button type="button" onClick={() => setForm((current) => ({ ...current, items: [...current.items, { itemName: "", details: "", quantity: "", isEquipped: false, durabilityCurrent: "", durabilityMax: "" }] }))} className="rounded-md border border-[var(--border)] px-3 py-2 text-sm hover:border-[var(--accent)]">Adicionar item</button>
+          <p className="text-xs text-[var(--muted)]">Catálogo com {EQUIPMENT_CATALOG.length} outros equipamentos, {WEAPON_CATALOG.length} registros de armas, {ARMOR_CATALOG.length} armaduras e {SHIELD_CATALOG.length} escudos. Quantidade, estado de equipado e durabilidade são mantidos manualmente.</p>
+          <details className="rounded-md border border-[var(--border)] px-3 py-2">
+            <summary className="cursor-pointer text-xs text-[var(--muted)]">Referência de preços de serviços (não são itens de inventário)</summary>
+            <div className="mt-2 space-y-1 text-xs">{SERVICE_CATALOG.map((service) => <p key={service.id}><strong>{service.name}</strong> · {service.category} · {service.unit} · {service.price}</p>)}</div>
+          </details>
+          <details className="rounded-md border border-[var(--border)] px-3 py-2">
+            <summary className="cursor-pointer text-xs text-[var(--muted)]">Consultar regras de armaduras</summary>
+            <ul className="mt-2 list-inside list-disc space-y-1 text-xs text-[var(--muted)]">{ARMOR_CATALOG_RULES.map((rule) => <li key={rule}>{rule}</li>)}</ul>
+          </details>
+          <details className="rounded-md border border-[var(--border)] px-3 py-2">
+            <summary className="cursor-pointer text-xs text-[var(--muted)]">Consultar regras de escudos</summary>
+            <ul className="mt-2 list-inside list-disc space-y-1 text-xs text-[var(--muted)]">{SHIELD_CATALOG_RULES.map((rule) => <li key={rule}>{rule}</li>)}</ul>
+          </details>
         </div>
       </SectionCard>
 
@@ -606,13 +674,17 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
         <div className="space-y-4">
           {form.conditions.map((condition, index) => (
             <div key={index} className="grid gap-3 rounded-lg border border-[var(--border)] p-3 sm:grid-cols-3">
-              <FormField id={`condition-name-${index}`} label="Condição" value={condition.conditionName} onChange={(value) => updateCondition(index, "conditionName", value)} />
-              <FormField id={`condition-intensity-${index}`} label="Intensidade (manual)" value={condition.intensity} onChange={(value) => updateCondition(index, "intensity", value)} />
+              <CatalogSelectField id={`condition-name-${index}`} label="Condição" value={condition.conditionName} options={conditionOptions} onChange={(value) => updateCondition(index, "conditionName", value)} helpText="Seleção e efeitos são registros consultáveis. A ficha não aplica condições ou efeitos automaticamente." />
+              <FormField id={`condition-intensity-${index}`} label="Intensidade / nível (manual)" value={condition.intensity} onChange={(value) => updateCondition(index, "intensity", value)} helpText="Consulte as intensidades documentadas; o campo permanece livre e não valida efeitos." />
               <FormField id={`condition-details-${index}`} label="Detalhes" value={condition.details} onChange={(value) => updateCondition(index, "details", value)} />
               <button type="button" onClick={() => setForm((current) => ({ ...current, conditions: current.conditions.filter((_, conditionIndex) => conditionIndex !== index) }))} className="text-left text-sm text-red-300 hover:text-red-200">Remover condição</button>
             </div>
           ))}
           <button type="button" onClick={() => setForm((current) => ({ ...current, conditions: [...current.conditions, { conditionName: "", intensity: "", details: "" }] }))} className="rounded-md border border-[var(--border)] px-3 py-2 text-sm hover:border-[var(--accent)]">Adicionar condição</button>
+          <details className="rounded-md border border-[var(--border)] px-3 py-2 text-xs">
+            <summary className="cursor-pointer text-[var(--muted)]">Consultar regras gerais das condições</summary>
+            <ul className="mt-2 list-inside list-disc space-y-1 text-[var(--muted)]">{CONDITION_GENERAL_RULES.map((rule) => <li key={rule}>{rule}</li>)}</ul>
+          </details>
         </div>
       </SectionCard>
 

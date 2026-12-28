@@ -6,7 +6,6 @@ import { playerInviteRedirect, validatePlayerInvite } from "@/lib/auth/player-ma
 import { parseCharacterId } from "@/lib/validation/characters";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { getSupabaseEnvironment } from "@/lib/supabase/env";
 
 export type InvitePlayerActionState = { message: string | null; error: string | null };
 export type PlayerManagementActionResult = { message: string | null; error: string | null };
@@ -33,11 +32,9 @@ export async function invitePlayerAction(
   if (!validated.ok) return { message: null, error: validated.error };
 
   try {
-    const { siteUrl } = getSupabaseEnvironment();
-    if (!siteUrl) return { message: null, error: "Configure a URL do site antes de enviar convites." };
     const admin = createAdminClient();
     const { error } = await admin.auth.admin.inviteUserByEmail(validated.value.email, {
-      redirectTo: playerInviteRedirect(siteUrl),
+      redirectTo: playerInviteRedirect(),
       data: validated.value.displayName ? { display_name: validated.value.displayName } : {},
     });
     if (error) return { message: null, error: "Não foi possível enviar o convite. Verifique a configuração de e-mail e se essa conta já existe." };

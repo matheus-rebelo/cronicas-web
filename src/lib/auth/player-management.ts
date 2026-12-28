@@ -1,3 +1,5 @@
+import { getSiteUrl } from "../site-url";
+
 export type ValidPlayerInvite = { email: string; displayName: string };
 export type PlayerInviteValidation = { ok: true; value: ValidPlayerInvite } | { ok: false; error: string };
 
@@ -11,8 +13,8 @@ export function validatePlayerInvite(emailValue: unknown, displayNameValue: unkn
   return { ok: true, value: { email, displayName } };
 }
 
-export function playerInviteRedirect(siteUrl: string): string {
-  return new URL("/auth/callback?next=/login/redefinir-senha", siteUrl).toString();
+export function playerInviteRedirect(): string {
+  return getSiteUrl("/auth/callback?next=/login/redefinir-senha");
 }
 
 export function readPlayerDisplayName(metadata: unknown): string | null {

@@ -16,7 +16,14 @@ describe("player invitation validation and minimal Auth metadata", () => {
   });
 
   it("uses a fixed same-site password setup callback and reads only a safe display name", () => {
-    expect(playerInviteRedirect("https://rpg.example.test")).toBe("https://rpg.example.test/auth/callback?next=/login/redefinir-senha");
+    const originalSiteUrl = process.env.NEXT_PUBLIC_SITE_URL;
+    try {
+      process.env.NEXT_PUBLIC_SITE_URL = "https://cronicas-web-seven.vercel.app";
+      expect(playerInviteRedirect()).toBe("https://cronicas-web-seven.vercel.app/auth/callback?next=/login/redefinir-senha");
+    } finally {
+      if (originalSiteUrl === undefined) delete process.env.NEXT_PUBLIC_SITE_URL;
+      else process.env.NEXT_PUBLIC_SITE_URL = originalSiteUrl;
+    }
     expect(readPlayerDisplayName({ display_name: " Jogador Convidado ", name: "Não deve substituir" })).toBe("Jogador Convidado");
     expect(readPlayerDisplayName({ name: "Nome disponível" })).toBe("Nome disponível");
     expect(readPlayerDisplayName({ display_name: { role: "mestre" } })).toBeNull();

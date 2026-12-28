@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { classifyAuthError, normalizeRecoveryEmail, passwordRecoveryRedirect } from "./recovery";
 
 describe("password recovery input and redirect", () => {
@@ -9,9 +9,20 @@ describe("password recovery input and redirect", () => {
     expect(normalizeRecoveryEmail("x".repeat(255) + "@example.test")).toEqual({ ok: false, reason: "invalid" });
   });
 
-  it("builds a fixed local callback for localhost and production origins", () => {
-    expect(passwordRecoveryRedirect("http://localhost:3000/")).toBe("http://localhost:3000/auth/callback?next=/login/redefinir-senha");
-    expect(passwordRecoveryRedirect("https://cronicas-web.vercel.app")).toBe("https://cronicas-web.vercel.app/auth/callback?next=/login/redefinir-senha");
+  it("uses the configured base for local and production callbacks", () => {
+    const original = process.env.NEXT_PUBLIC_SITE_URL;
+    try {
+      vi.stubEnv("NODE_ENV", "development");
+      process.env.NEXT_PUBLIC_SITE_URL = "http://localhost:3000";
+      expect(passwordRecoveryRedirect()).toBe("http://localhost:3000/auth/callback?next=/login/redefinir-senha");
+      vi.stubEnv("NODE_ENV", "production");
+      process.env.NEXT_PUBLIC_SITE_URL = "https://cronicas-web-seven.vercel.app";
+      expect(passwordRecoveryRedirect()).toBe("https://cronicas-web-seven.vercel.app/auth/callback?next=/login/redefinir-senha");
+    } finally {
+      if (original === undefined) delete process.env.NEXT_PUBLIC_SITE_URL;
+      else process.env.NEXT_PUBLIC_SITE_URL = original;
+      vi.unstubAllEnvs();
+    }
   });
 
   it("classifies invalid parameters, rate limits, redirect restrictions, and email restrictions", () => {

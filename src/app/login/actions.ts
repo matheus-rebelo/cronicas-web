@@ -2,7 +2,6 @@
 
 import { redirect } from "next/navigation";
 import { dashboardForRole, getCurrentProfile, type UserRole } from "@/lib/auth/profile";
-import { getSupabaseEnvironment } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 import { logAuthDiagnostic } from "@/lib/auth/auth-diagnostics";
 import { normalizeRecoveryEmail, passwordRecoveryRedirect } from "@/lib/auth/recovery";
@@ -60,12 +59,7 @@ export async function requestPasswordResetAction(
 
   let stage = "environment-validation";
   try {
-    const { siteUrl } = getSupabaseEnvironment();
-    if (!siteUrl) {
-      logAuthDiagnostic({ stage: "missing-site-url", flow: "password-recovery", knownFailure: "configuration" });
-      return { message: null, error: "A URL pública do site não está configurada." };
-    }
-    const redirectTo = passwordRecoveryRedirect(siteUrl);
+    const redirectTo = passwordRecoveryRedirect();
     stage = "supabase-client-initialization";
     const supabase = await createClient();
     stage = "auth-recover-request";

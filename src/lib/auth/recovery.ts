@@ -1,3 +1,5 @@
+import { getSiteUrl } from "../site-url";
+
 export type RecoveryEmailResult =
   | { ok: true; email: string }
   | { ok: false; reason: "missing" | "invalid" };
@@ -11,8 +13,8 @@ export function normalizeRecoveryEmail(value: unknown): RecoveryEmailResult {
   return { ok: true, email };
 }
 
-export function passwordRecoveryRedirect(siteUrl: string): string {
-  return new URL("/auth/callback?next=/login/redefinir-senha", siteUrl).toString();
+export function passwordRecoveryRedirect(): string {
+  return getSiteUrl("/auth/callback?next=/login/redefinir-senha");
 }
 
 export type AuthDiagnosticCategory =

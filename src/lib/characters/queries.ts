@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { listMasterPlayerAccounts } from "@/lib/auth/player-accounts";
 import type { UserRole } from "@/lib/auth/profile";
 import { emptyCharacterEditorValue, type CharacterEditorValue, type CharacterProfileOption, type CharacterType } from "@/types/characters";
 import { mapCharacterDerived, mapCharacterLanguages, mapCharacterResources, mapTrainingAbilities } from "@/lib/characters/mappers";
@@ -91,10 +92,11 @@ export async function listLinkedCharacters() {
 }
 
 export async function listPlayerProfiles(): Promise<CharacterProfileOption[]> {
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("profiles").select("id, role").eq("role", "jogador");
-  if (error || !data) return [];
-  return data.map((profile) => ({ id: profile.id, role: "jogador" }));
+  try {
+    return await listMasterPlayerAccounts();
+  } catch {
+    return [];
+  }
 }
 
 export async function getCharacterEditorData(

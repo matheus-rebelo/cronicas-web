@@ -38,7 +38,7 @@ describe("player invitation validation and minimal Auth metadata", () => {
     expect(adminClient).toContain('import "server-only"');
     expect(adminClient).toContain("process.env.SUPABASE_SERVICE_ROLE_KEY");
     expect(adminClient).not.toContain("NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY");
-    expect(actions.match(/await requireRole\("mestre"\)/g)?.length).toBe(5);
+    expect(actions.match(/await requireRole\("mestre"\)/g)?.length).toBe(6);
   });
 
   it("retains the default-player Auth trigger and server-only admin operations", () => {
@@ -47,17 +47,19 @@ describe("player invitation validation and minimal Auth metadata", () => {
     const adminClient = readFileSync(resolve(process.cwd(), "src/lib/supabase/admin.ts"), "utf8");
     const actions = readFileSync(resolve(process.cwd(), "src/app/mestre/jogadores/actions.ts"), "utf8");
     const directory = readFileSync(resolve(process.cwd(), "src/lib/characters/player-directory.ts"), "utf8");
+    const accounts = readFileSync(resolve(process.cwd(), "src/lib/auth/player-accounts.ts"), "utf8");
     expect(profileMigration).toContain("role text not null default 'jogador'");
     expect(profileMigration).toContain("values (new.id, 'jogador')");
     expect(characterMigration).toContain("player_id uuid references public.profiles (id) on delete set null");
     expect(adminClient).toContain('import "server-only"');
     expect(adminClient).toContain("process.env.SUPABASE_SERVICE_ROLE_KEY");
     expect(adminClient).not.toContain("NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY");
-    expect(actions.match(/await requireRole\("mestre"\)/g)?.length).toBe(5);
+    expect(actions.match(/await requireRole\("mestre"\)/g)?.length).toBe(6);
     expect(actions).toContain("admin.auth.admin.deleteUser(playerId)");
     expect(actions).toContain("update({ player_id: playerId, updated_at:");
-    expect(directory).toContain('import { createClient } from "@/lib/supabase/server"');
-    expect(directory).toContain("authenticated.from(\"profiles\")");
-    expect(directory).toContain("admin.auth.admin.listUsers");
+    expect(directory).toContain("listMasterPlayerAccounts()");
+    expect(accounts).toContain('import { createClient } from "@/lib/supabase/server"');
+    expect(accounts).toContain("authenticated.from(\"profiles\")");
+    expect(accounts).toContain("admin.auth.admin.listUsers");
   });
 });

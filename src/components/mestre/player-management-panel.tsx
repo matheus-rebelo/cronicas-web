@@ -2,8 +2,10 @@
 
 import { useActionState, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { PlayerAccountSelect } from "@/components/ficha/player-account-select";
 import {
   assignCharacterToPlayerAction,
+  updatePlayerDisplayNameAction,
   invitePlayerAction,
   resendPlayerActivationAction,
   revokePlayerAccessAction,
@@ -21,6 +23,9 @@ export function PlayerManagementPanel({ players, unassignedCharacters }: PlayerD
   const [error, setError] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [linkTargets, setLinkTargets] = useState<Record<string, string>>({});
+  const [editingNameFor, setEditingNameFor] = useState<string | null>(null);
+  const [nameDraft, setNameDraft] = useState("");
+  const [namePending, setNamePending] = useState(false);
   const filteredPlayers = useMemo(() => {
     const query = search.trim().toLocaleLowerCase();
     if (!query) return players;
@@ -78,6 +83,25 @@ export function PlayerManagementPanel({ players, unassignedCharacters }: PlayerD
     }
   }
 
+  async function saveDisplayName(playerId: string) {
+    setNamePending(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const result = await updatePlayerDisplayNameAction({ playerId, displayName: nameDraft });
+      setError(result.error);
+      setMessage(result.message);
+      if (!result.error) {
+        setEditingNameFor(null);
+        router.refresh();
+      }
+    } catch {
+      setError("Não foi possível atualizar o nome de exibição.");
+    } finally {
+      setNamePending(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5">
@@ -116,10 +140,26 @@ export function PlayerManagementPanel({ players, unassignedCharacters }: PlayerD
           {filteredPlayers.map((player) => <article key={player.id} className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5">
             <header className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border)] pb-3">
               <div className="min-w-0">
-                <h3 className="break-words text-base font-semibold">{player.displayName}</h3>
+                {editingNameFor === player.id ? (
+                  <form onSubmit={(event) => { event.preventDefault(); void saveDisplayName(player.id); }} className="flex flex-wrap items-center gap-2">
+                    <input value={nameDraft} onChange={(event) => setNameDraft(event.target.value)} maxLength={120} autoFocus aria-label="Nome de exibição" className="min-w-40 rounded-md border border-[var(--border)] bg-black/20 px-2 py-1.5 text-sm" />
+                    <button type="submit" disabled={namePending} className="text-xs text-[var(--accent)] disabled:opacity-50">{namePending ? "Salvando…" : "Salvar"}</button>
+                    <button type="button" disabled={namePending} onClick={() => setEditingNameFor(null)} className="text-xs text-[var(--muted)]">Cancelar</button>
+                  </form>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <h3 className="break-words text-base font-semibold">{player.displayName || player.email || "Conta sem nome/e-mail"}</h3>
+                    <button type="button" disabled={!player.profilePresent} onClick={() => {
+                      setNameDraft(player.displayName ?? "");
+                      setEditingNameFor(player.id);
+                      setError(null);
+                      setMessage(null);
+                    }} className="rounded px-1.5 py-1 text-xs text-[var(--muted)] hover:text-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-40" aria-label={`Editar nome de exibição de ${player.displayName || player.email || "jogador"}`} title="Editar nome de exibição">Editar nome</button>
+                  </div>
+                )}
                 <p className="mt-1 break-all text-xs text-[var(--muted)]">{player.email ?? "E-mail indisponível"}</p>
-                <p className={`mt-2 inline-flex rounded-md border px-2 py-1 text-xs ${player.status === "active" ? "border-emerald-800 text-emerald-200" : player.status === "pending" ? "border-amber-800 text-amber-200" : "border-red-900 text-red-300"}`}>
-                  {player.status === "active" ? "Conta ativa" : player.status === "pending" ? "Convite pendente" : "Cadastro inconsistente"}
+                <p className={`mt-2 inline-flex rounded-md border px-2 py-1 text-xs ${player.status === "active" ? "border-emerald-800 text-emerald-200" : player.status === "inconsistent" ? "border-red-900 text-red-300" : "border-amber-800 text-amber-200"}`}>
+                  {player.status === "active" ? "Conta ativa" : player.status === "pending" ? "Convite pendente" : player.status === "awaiting-activation" ? "Aguardando ativação" : "Cadastro inconsistente"}
                 </p>
                 <p className="mt-2 text-xs text-[var(--muted)]">{player.characters.length} PJ{player.characters.length === 1 ? "" : "s"} vinculado{player.characters.length === 1 ? "" : "s"}</p>
               </div>
@@ -129,7 +169,7 @@ export function PlayerManagementPanel({ players, unassignedCharacters }: PlayerD
                 ) : (
                   <button type="button" disabled={busyKey !== null} onClick={() => void sendAccountLink(player.id, "activation")} className="rounded-md border border-[var(--border)] px-3 py-2 text-xs hover:border-[var(--accent)] disabled:opacity-50">Enviar novo link de ativação</button>
                 )}
-                <button type="button" disabled={busyKey !== null} onClick={() => void revokePlayer(player.id, player.displayName)} className="rounded-md border border-red-900/70 px-3 py-2 text-xs text-red-300 hover:bg-red-950/30 disabled:opacity-50">Revogar acesso</button>
+                <button type="button" disabled={busyKey !== null} onClick={() => void revokePlayer(player.id, player.displayName || player.email || "jogador")} className="rounded-md border border-red-900/70 px-3 py-2 text-xs text-red-300 hover:bg-red-950/30 disabled:opacity-50">Revogar acesso</button>
               </div>
             </header>
 
@@ -140,13 +180,14 @@ export function PlayerManagementPanel({ players, unassignedCharacters }: PlayerD
                   <span className="text-xs text-[var(--muted)]">{character.status}</span>
                 </div>
                 <div className="mt-2 flex flex-wrap items-end gap-2">
-                  <label className="min-w-44 flex-1 text-xs text-[var(--muted)]">Transferir para
-                    <select value={linkTargets[character.id] ?? ""} onChange={(event) => setLinkTargets((current) => ({ ...current, [character.id]: event.target.value }))} className="mt-1 w-full rounded-md border border-[var(--border)] bg-[var(--surface-raised)] px-2 py-2 text-xs text-[var(--foreground)]">
-                      <option value="">Selecionar jogador</option>
-                      {players.filter((target) => target.id !== player.id).map((target) => <option key={target.id} value={target.id}>{target.displayName}{target.email ? ` · ${target.email}` : ""}</option>)}
-                    </select>
-                  </label>
-                  <button type="button" disabled={busyKey !== null || !linkTargets[character.id]} onClick={() => void setPlayerLink(character.id, linkTargets[character.id] || null)} className="rounded-md border border-[var(--border)] px-3 py-2 text-xs hover:border-[var(--accent)] disabled:opacity-50">Transferir</button>
+                  <div className="min-w-44 flex-1">
+                    <PlayerAccountSelect
+                      value={linkTargets[character.id] ?? player.id}
+                      options={players}
+                      onChange={(value) => setLinkTargets((current) => ({ ...current, [character.id]: value }))}
+                    />
+                  </div>
+                  <button type="button" disabled={busyKey !== null || !(linkTargets[character.id] ?? player.id) || (linkTargets[character.id] ?? player.id) === player.id} onClick={() => void setPlayerLink(character.id, linkTargets[character.id] ?? player.id)} className="rounded-md border border-[var(--border)] px-3 py-2 text-xs hover:border-[var(--accent)] disabled:opacity-50">Transferir</button>
                   <button type="button" disabled={busyKey !== null} onClick={() => void setPlayerLink(character.id, null)} className="rounded-md px-3 py-2 text-xs text-red-300 hover:bg-red-950/30 disabled:opacity-50">Desvincular</button>
                 </div>
               </li>)}

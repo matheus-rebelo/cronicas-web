@@ -113,6 +113,7 @@ Esta é a referência central de acesso implementada. Todo acesso de jogador se 
 | Consultar fichas de outros jogadores e gerenciar usuários | Permitido | Proibido |
 | Nome e idade | Permitido | Somente leitura |
 | Retrato e conteúdo narrativo | Permitido | Permitido |
+| Reino de formação, Moral e modificadores | Permitido | Somente leitura |
 | Atributos, perícias, opções mecânicas, habilidades e nível | Permitido | Somente leitura |
 | Consultar derivados; atualizar PV/PE/PM; inventário, moedas, durabilidade e condições | Permitido | Permitido |
 | Anotações pessoais | Permitido | Permitido |
@@ -172,7 +173,7 @@ O `.env.local` deve conter `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PU
 
 ### Configuração do Supabase
 
-1. Aplique as migrations em ordem. Se a de perfis ainda não estiver aplicada, execute `supabase/migrations/20261227150000_create_profiles.sql`; depois execute as migrations de fichas `20261227160000_characters_and_sheet_data.sql`, `20261227170000_character_portraits.sql`, `20261227180000_fix_character_portraits_rls.sql` e `20261227190000_protect_character_resource_maxima.sql`. Podem ser aplicadas pelo SQL Editor ou pelo fluxo de migrations já adotado. As migrations adicionais corrigem a policy do Storage e impedem jogadores de alterar os valores máximos de PV/PE/PM.
+1. Aplique as migrations em ordem. Se a de perfis ainda não estiver aplicada, execute `supabase/migrations/20261227150000_create_profiles.sql`; depois execute `20261227160000_characters_and_sheet_data.sql`, `20261227170000_character_portraits.sql`, `20261227180000_fix_character_portraits_rls.sql`, `20261227190000_protect_character_resource_maxima.sql` e `20261228120000_protect_player_character_fields.sql`. Podem ser aplicadas pelo SQL Editor ou pelo fluxo de migrations já adotado. As migrations incrementais mantêm as policies e protegem no trigger os valores máximos de PV/PE/PM e os campos de jogador controlados pelo mestre.
 2. Em Authentication, habilite e-mail/senha, desabilite cadastro público e configure o envio de e-mails/templates de convite e recuperação. Adicione `http://localhost:3000/auth/callback` e `https://cronicas-web-seven.vercel.app/auth/callback` à lista de Redirect URLs permitidos. Mantenha a URL do projeto Supabase (Site URL) alinhada ao domínio público oficial para redirects padrão do Auth.
 3. Provisione a conta do primeiro mestre pelo Supabase Auth e promova-a pelo procedimento SQL abaixo. O trigger cria contas novas com perfil de jogador. Depois de promover o mestre, convites e revogação são feitos em `/mestre/jogadores`.
 4. Para promover a primeira conta, substitua o texto de exemplo pelo e-mail exato no SQL Editor e execute como administrador. Confirme que retorna exatamente uma linha antes de prosseguir. Contas convidadas depois recebem papel jogador pelo trigger:
@@ -191,7 +192,7 @@ O `.env.local` deve conter `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PU
 
     Perfis não têm permissão de escrita para usuários autenticados; a mudança de papel não pode ser feita pelo próprio jogador.
 
-Convites novos registram em `auth.users.app_metadata.erberus_account_status` o estado `pending`; a ativação valida o token do Supabase, confirma que a sessão pertence a um perfil `jogador` e grava `erberus_activation_verified_at`, válido por uma hora. A tela e a Server Action exigem essa evidência recente além da sessão antes de definir nome/senha. A conclusão grava `active` e `erberus_activated_at`. Contas antigas sem esse marcador aparecem como **Cadastro inconsistente** (não são consideradas ativas por confirmação de e-mail ou existência no Auth). O mestre pode enviar a elas um link seguro de recuperação do Supabase que abre a mesma tela de ativação, sem excluir/recriar a conta. Contas ativas recebem recuperação de senha comum.
+Convites novos registram em `auth.users.app_metadata.erberus_account_status` o estado `pending`; a ativação valida o token do Supabase, confirma que a sessão pertence a um perfil `jogador` e grava `erberus_activation_verified_at`, válido por uma hora. A tela e a Server Action exigem essa evidência recente além da sessão antes de definir nome/senha. A conclusão grava `active` e `erberus_activated_at`. Para contas antigas sem marcador, o painel mostra **Aguardando ativação** somente quando há evidência de convite e nenhum login registrado; contas com dados insuficientes ou contraditórios aparecem como **Cadastro inconsistente**. Confirmação de e-mail ou mera existência no Auth não prova ativação. O mestre pode enviar a contas antigas um link seguro de recuperação do Supabase que abre a mesma tela de ativação, sem excluir/recriar a conta. Contas ativas recebem recuperação de senha comum.
 
 Revogar acesso remove a conta pelo Supabase Auth Admin, confirma que o usuário deixou de existir e invalida as páginas administrativas. A FK existente remove o perfil e coloca `characters.player_id` como `NULL`; fichas e os demais dados dos personagens permanecem. A consulta preliminar a `profiles` usa a sessão autenticada do mestre e RLS, não a chave administrativa.
 
@@ -199,7 +200,7 @@ Validação manual recomendada em um projeto/contas de teste: convide um endere�
 
 Os templates de convite e recuperação devem manter links com `{{ .ConfirmationURL }}`; o `redirectTo` informado pela aplicação encaminha ao callback oficial. Não é necessário substituir o SMTP nem criar template próprio para esses fluxos. Se um template existente tiver uma URL absoluta fixa, troque-a por `{{ .ConfirmationURL }}`.
 
-Falhas no fluxo de contas são registradas no servidor como `Account management diagnostic`, sem e-mail, credenciais, tokens ou URL de callback. Na Vercel, consulte **Project → Logs** (Runtime/Function Logs) e filtre por essa mensagem; `operation`, `stage`, `category`, `errorCode` e `httpStatus` ajudam a separar listagem, convite, ativação, inconsistências e revogação. As respostas de envio continuam genéricas quando necessário para evitar enumeração.
+Falhas de contas e de salvamento de fichas do jogador são registradas no servidor como `Account management diagnostic`, sem e-mail, credenciais, tokens ou valores da ficha. Na Vercel, consulte **Project → Logs** (Runtime/Function Logs) e filtre por essa mensagem; `operation`, `stage`, `category`, `errorCode` e `httpStatus` separam listagem, convite, ativação, revogação e falhas de permissão/RPC no salvamento. As respostas de envio continuam genéricas quando necessário para evitar enumeração.
 
 Os catálogos TypeScript ficam em `src/data/rpg-catalogs.ts`. Entradas não listadas no documento autoral permanecem vazias, com preenchimento manual disponível; não completar os catálogos por inferência.
 

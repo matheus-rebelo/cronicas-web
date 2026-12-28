@@ -89,6 +89,7 @@ erDiagram
 - Jogador não pode alterar seu papel. Convite, status Auth e revogação usam o Supabase Auth Admin exclusivamente em módulos/ações de servidor, depois de `requireRole("mestre")`; a chave `SUPABASE_SERVICE_ROLE_KEY` não é enviada ao navegador. Consultas de `profiles` usam o cliente SSR autenticado do mestre e as policies existentes.
 - Convites aceitos validam `token_hash`/tipo pelo callback, conferem a identidade da sessão e o perfil `jogador`; eventual sessão anterior de outro usuário é substituída somente depois da validação do token e sinalizada na tela. A configuração inicial atualiza a conta Auth existente, não cria outra conta.
 - `auth.users.app_metadata.erberus_account_status` registra `pending`/`active`; `erberus_activated_at` guarda o instante de ativação. Depois da validação do token pelo callback, `erberus_activation_verified_at` fornece evidência server-side, limitada a uma hora, exigida além da sessão pela página/ação. Ausência/valor inesperado é `inconsistent`, nunca inferido como ativo por `email_confirmed_at`. É metadado administrativo do Auth, sem migration de banco.
+- Para conta legada sem marcador, `invited_at` presente e `last_sign_in_at` ausente é exibido como `awaiting-activation`; outros casos sem status explícito ficam `inconsistent`. A interface não modifica esses estados.
 - Reenvio para conta pendente/inconsistente usa o endpoint suportado de recuperação do Auth com callback para ativação, sem apagar/recriar usuário. Para contas ativas o mesmo endpoint usa o callback normal de redefinição.
 - Revogação confirma perfil jogador por SSR/RLS, confirma o usuário Auth, remove pelo Admin API e consulta novamente para confirmar remoção. A FK remove o perfil e define `characters.player_id` como `NULL`; fichas/dados continuam presentes.
 
@@ -105,6 +106,8 @@ O RLS de linhas não resolve sozinho permissões por coluna. A separação entre
 | Storage de retratos | Acesso conforme ficha autorizada. | Somente objeto de ficha vinculada e permitido; bucket não público. |
 
 As políticas verificam o vínculo no banco, não confiam em um `character_id` da interface. Os campos editáveis pelo jogador estão em tabela separada; `characters` não permite update de jogador. A role também é verificada no servidor pela consulta autenticada a `profiles` antes das ações. Desvinculação/transferência altera apenas `characters.player_id`; requisições novas do antigo jogador deixam de satisfazer as policies de characters, player data, items, conditions e Storage. URLs assinadas já emitidas permanecem válidas até expirar; novas emissões usam validade de cinco minutos.
+
+O salvamento de jogador passa por uma Server Action SSR que confirma papel, vínculo e tipo PJ antes da RPC transacional `save_character_bundle`. A RPC continua `SECURITY INVOKER`, sem uso de `service_role`. A migration `20261228120000_protect_player_character_fields.sql` estende o trigger existente para preservar no banco `realm_origin`, `moral_current`, `modifiers` e os máximos de PV/PE/PM em gravações diretas ou RPCs do jogador; não altera policies nem grants. A interface e a Server Action também tratam esses campos como controlados pelo mestre.
 
 ## 5. Armazenamento de imagens
 

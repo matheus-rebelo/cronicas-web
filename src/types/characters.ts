@@ -113,9 +113,15 @@ export type CharacterListItem = {
   updated_at: string;
 };
 
+export type PlayerAccountStatus = "awaiting-activation" | "pending" | "active" | "inconsistent";
+
 export type CharacterProfileOption = {
   id: string;
   role: "jogador";
+  displayName: string | null;
+  email: string | null;
+  status: PlayerAccountStatus;
+  profilePresent: boolean;
 };
 
 export type SaveResult = { ok: true; id: string } | { ok: false; error: string };

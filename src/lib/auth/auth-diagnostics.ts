@@ -1,6 +1,7 @@
 import "server-only";
 
 import { classifyAuthError } from "@/lib/auth/recovery";
+import { classifyPlayerSaveError } from "@/lib/auth/player-save-error";
 
 type AuthDiagnosticOptions = {
   stage: string;
@@ -14,7 +15,8 @@ type AuthDiagnosticOptions = {
     | "send-player-recovery"
     | "activate-player-account"
     | "revoke-player-access"
-    | "player-account-integrity";
+    | "player-account-integrity"
+    | "save-player-character";
   error?: unknown;
   callbackKind?: "code" | "email-token";
   knownFailure?: "configuration" | "invalid-parameters" | "account-inconsistency";
@@ -27,7 +29,9 @@ export function logAuthDiagnostic({ stage, flow, error, callbackKind, knownFailu
       ? { category: "account-inconsistency", errorCode: null, httpStatus: null, technicalMessage: "Auth and application profile activation state require administrative review." }
     : knownFailure === "invalid-parameters" || error === undefined
       ? { category: "invalid-parameters", errorCode: null, httpStatus: null, technicalMessage: "Recovery input validation failed before contacting Supabase Auth." }
-      : classifyAuthError(error);
+      : flow === "save-player-character"
+        ? classifyPlayerSaveError(error)
+        : classifyAuthError(error);
 
   console.error("Account management diagnostic", {
     operation: flow,

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { AppFrame } from "@/components/layout/app-frame";
 import { SectionCard } from "@/components/ui/section-card";
 import { requireRole } from "@/lib/auth/profile";
-import { listMasterCharacters } from "@/lib/characters/queries";
+import { listMasterCharacters, listPlayerProfiles } from "@/lib/characters/queries";
 import type { CharacterType } from "@/types/characters";
 
 const navigation = [
@@ -16,7 +16,9 @@ export default async function MasterCharactersPage({ searchParams }: { searchPar
   await requireRole("mestre");
   const params = await searchParams;
   const characterType: CharacterType | undefined = params.tipo === "npc" ? "npc" : params.tipo === "pj" ? "pj" : undefined;
-  const { data, error } = await listMasterCharacters(characterType);
+  const [result, playerProfiles] = await Promise.all([listMasterCharacters(characterType), listPlayerProfiles()]);
+  const { data, error } = result;
+  const playersById = new Map(playerProfiles.map((player) => [player.id, player]));
 
   return (
     <AppFrame title="Personagens" description="Biblioteca de fichas conectada ao banco, com valores preenchidos manualmente." navigation={navigation}>
@@ -44,7 +46,14 @@ export default async function MasterCharactersPage({ searchParams }: { searchPar
                   <td className="px-4 py-3 font-medium">{character.name || "Sem nome"}</td>
                   <td className="px-4 py-3 text-[var(--muted)]">{character.character_type.toUpperCase()}</td>
                   <td className="px-4 py-3 text-[var(--muted)]">{character.status}</td>
-                  <td className="max-w-52 truncate px-4 py-3 text-xs text-[var(--muted)]">{character.player_id ?? "Sem vínculo"}</td>
+                  <td className="max-w-64 px-4 py-3 text-xs text-[var(--muted)]">
+                    {character.player_id ? (() => {
+                      const player = playersById.get(character.player_id);
+                      if (!player) return "Conta inconsistente";
+                      const primary = player.displayName?.trim() || player.email || "Conta sem nome/e-mail";
+                      return <span className="block truncate" title={`${primary}${player.displayName && player.email ? ` · ${player.email}` : ""} · ${player.status}`}>{primary}{player.displayName && player.email ? ` · ${player.email}` : ""}</span>;
+                    })() : "Sem vínculo"}
+                  </td>
                   <td className="px-4 py-3 text-right"><Link href={`/mestre/personagens/${character.id}`} className="text-[var(--accent)] hover:text-amber-200">Abrir</Link></td>
                 </tr>
               ))}

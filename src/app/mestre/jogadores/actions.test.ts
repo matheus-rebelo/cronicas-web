@@ -36,6 +36,7 @@ import {
   resendPlayerActivationAction,
   revokePlayerAccessAction,
   sendPlayerPasswordRecoveryAction,
+  updatePlayerDisplayNameAction,
 } from "./actions";
 
 const masterId = "11111111-1111-4111-8111-111111111111";
@@ -58,7 +59,7 @@ describe("player access revocation", () => {
       .mockResolvedValueOnce({ data: { user: null }, error: { code: "user_not_found", status: 404 } });
     mocks.deleteUser.mockResolvedValue({ data: { user: { id: playerId } }, error: null });
     mocks.inviteUserByEmail.mockResolvedValue({ data: { user: { id: playerId, app_metadata: { provider: "email" } } }, error: null });
-    mocks.updateUserById.mockImplementation(async (id, attributes) => ({ data: { user: { id, app_metadata: attributes.app_metadata } }, error: null }));
+    mocks.updateUserById.mockImplementation(async (id, attributes) => ({ data: { user: { id, app_metadata: attributes.app_metadata, user_metadata: attributes.user_metadata } }, error: null }));
     mocks.resetPasswordForEmail.mockResolvedValue({ data: {}, error: null });
   });
 
@@ -132,6 +133,19 @@ describe("player access revocation", () => {
     expect(result.message).toContain("Instruções de recuperação");
     expect(mocks.resetPasswordForEmail).toHaveBeenCalledWith("active@example.test", {
       redirectTo: "https://cronicas-web-seven.vercel.app/auth/callback?next=/login/redefinir-senha",
+    });
+  });
+
+  it("updates only user_metadata for an authorized player and preserves other metadata", async () => {
+    mocks.getUserById.mockReset().mockResolvedValueOnce({ data: { user: {
+      id: playerId,
+      user_metadata: { display_name: "Antes", preferred_language: "pt" },
+      app_metadata: { provider: "email", erberus_account_status: "active" },
+    } }, error: null });
+    const result = await updatePlayerDisplayNameAction({ playerId, displayName: "  Novo Nome  " });
+    expect(result).toEqual({ message: "Nome de exibição atualizado.", error: null });
+    expect(mocks.updateUserById).toHaveBeenCalledWith(playerId, {
+      user_metadata: { display_name: "Novo Nome", preferred_language: "pt" },
     });
   });
 });

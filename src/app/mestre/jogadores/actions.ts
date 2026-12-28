@@ -96,6 +96,60 @@ export async function invitePlayerAction(
   }
 }
 
+export async function updatePlayerDisplayNameAction(input: unknown): Promise<PlayerManagementActionResult> {
+  await requireRole("mestre");
+  if (typeof input !== "object" || input === null || Array.isArray(input)) {
+    return { message: null, error: "Dados de nome inválidos." };
+  }
+  const record = input as Record<string, unknown>;
+  const playerId = parseCharacterId(record.playerId)?.toLowerCase();
+  const displayName = typeof record.displayName === "string" ? record.displayName.trim() : null;
+  if (!playerId) return { message: null, error: "Identificador de jogador inválido." };
+  if (displayName === null || displayName.length > 120) return { message: null, error: "O nome deve ter até 120 caracteres." };
+
+  let stage = "master-profile-query";
+  try {
+    const { result: profile } = await getPlayerProfileForMaster(playerId);
+    if (profile.error || profile.data?.role !== "jogador") {
+      logAuthDiagnostic({
+        stage,
+        flow: "player-account-integrity",
+        error: profile.error,
+        knownFailure: profile.error ? undefined : "account-inconsistency",
+      });
+      return { message: null, error: "Não foi possível confirmar um perfil de jogador." };
+    }
+
+    const admin = createAdminClient();
+    stage = "auth-user-lookup";
+    const authUser = await admin.auth.admin.getUserById(playerId);
+    if (authUser.error || !authUser.data.user) {
+      logAuthDiagnostic({ stage, flow: "player-account-integrity", error: authUser.error ?? new Error("Missing Auth user.") });
+      return { message: null, error: "A conta Auth não pôde ser confirmada." };
+    }
+
+    const oldUserMetadata = typeof authUser.data.user.user_metadata === "object" && authUser.data.user.user_metadata !== null && !Array.isArray(authUser.data.user.user_metadata)
+      ? authUser.data.user.user_metadata as Record<string, unknown>
+      : {};
+    stage = "update-display-name";
+    const updated = await admin.auth.admin.updateUserById(playerId, {
+      user_metadata: { ...oldUserMetadata, display_name: displayName },
+    });
+    if (updated.error || updated.data.user?.id.toLowerCase() !== playerId || updated.data.user.user_metadata?.display_name !== displayName) {
+      logAuthDiagnostic({ stage, flow: "player-account-integrity", error: updated.error ?? new Error("Display name update was not confirmed.") });
+      return { message: null, error: "O nome não pôde ser confirmado como salvo." };
+    }
+
+    revalidatePath("/mestre/jogadores");
+    revalidatePath("/mestre/personagens");
+    revalidatePath("/mestre/personagens/novo");
+    return { message: "Nome de exibição atualizado.", error: null };
+  } catch (error) {
+    logAuthDiagnostic({ stage, flow: "player-account-integrity", error });
+    return { message: null, error: "Não foi possível atualizar o nome de exibição." };
+  }
+}
+
 export async function assignCharacterToPlayerAction(input: unknown): Promise<PlayerManagementActionResult> {
   await requireRole("mestre");
   if (typeof input !== "object" || input === null || Array.isArray(input)) {

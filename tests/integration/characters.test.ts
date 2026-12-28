@@ -202,6 +202,77 @@ describe.skipIf(!explicitlyEnabled)("character persistence and RLS (dedicated Su
     });
   });
 
+  it("persists player-editable fields, preserves zeros, and protects master-controlled player data", async () => {
+    const masterSeed = await master.rpc("save_character_bundle", {
+      p_character_id: pjId,
+      p_character: null,
+      p_player_data: {
+        realm_origin: "Origem controlada pelo mestre",
+        moral: "moral do mestre",
+        modifiers: "modificadores do mestre",
+        pv: "9", pv_max: "20", pe: "8", pe_max: "18", pm: "7", pm_max: "16",
+      },
+      p_items: [],
+      p_conditions: [],
+      p_gm_notes: null,
+    });
+    expect(masterSeed.error).toBeNull();
+
+    const saved = await player.rpc("save_character_bundle", {
+      p_character_id: pjId,
+      p_character: null,
+      p_player_data: {
+        appearance: "Aparência editada",
+        history: "História editada",
+        personality: "Personalidade editada",
+        motivations: "Motivações editadas",
+        objectives: "Objetivos editados",
+        personal_notes: "Anotações do jogador",
+        realm_origin: "tentativa de alteração estrutural",
+        moral: "tentativa de alterar moral",
+        modifiers: "tentativa de alterar modificadores",
+        pv: "0", pv_max: "999", pe: "4", pe_max: "999", pm: "0", pm_max: "999",
+        copper: "0", silver: "2", gold: "0",
+      },
+      p_items: [{ item_name: "espada-longa", details: "equipamento atualizado", quantity: "0", is_equipped: false, durability_current: "0", durability_max: "10" }],
+      p_conditions: [{ condition_name: "sangrando", intensity: "2", details: "intensidade editada" }],
+      p_gm_notes: null,
+    });
+    expect(saved.error).toBeNull();
+    expect(saved.data).toBe(pjId);
+
+    const directProtectedWrite = await player.from("character_player_data")
+      .update({ realm_origin: "direct tamper", moral_current: "direct tamper", modifiers: "direct tamper", pv_max: "999" })
+      .eq("character_id", pjId)
+      .select("character_id")
+      .single();
+    expect(directProtectedWrite.error).toBeNull();
+
+    const details = await master.from("character_player_data")
+      .select("appearance, history, personality, motivations, objectives, personal_notes, realm_origin, moral_current, modifiers, pv_current, pv_max, pe_current, pe_max, pm_current, pm_max, copper, silver, gold")
+      .eq("character_id", pjId)
+      .single();
+    expect(details.data).toMatchObject({
+      appearance: "Aparência editada",
+      history: "História editada",
+      personality: "Personalidade editada",
+      motivations: "Motivações editadas",
+      objectives: "Objetivos editados",
+      personal_notes: "Anotações do jogador",
+      realm_origin: "Origem controlada pelo mestre",
+      moral_current: "moral do mestre",
+      modifiers: "modificadores do mestre",
+      pv_current: "0", pv_max: "20",
+      pe_current: "4", pe_max: "18",
+      pm_current: "0", pm_max: "16",
+      copper: "0", silver: "2", gold: "0",
+    });
+    const item = await master.from("character_items").select("quantity, is_equipped, durability_current, durability_max").eq("character_id", pjId).single();
+    expect(item.data).toEqual({ quantity: 0, is_equipped: false, durability_current: 0, durability_max: 10 });
+    const condition = await master.from("character_conditions").select("condition_name, intensity, details").eq("character_id", pjId).single();
+    expect(condition.data).toEqual({ condition_name: "sangrando", intensity: "2", details: "intensidade editada" });
+  });
+
   it("rolls back related writes when one part of a bundle fails", async () => {
     const before = await master.from("characters").select("name").eq("id", pjId).single();
     if (before.error) throw new Error("Unable to load integration fixture before rollback test.");

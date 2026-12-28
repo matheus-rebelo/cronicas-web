@@ -25,3 +25,5 @@ pnpm-debug.log*
 *.pem
 .vercel
 *.tsbuildinfo
+
+/docs/sistema/

@@ -202,7 +202,7 @@ describe.skipIf(!explicitlyEnabled)("character persistence and RLS (dedicated Su
     });
   });
 
-  it("persists player-editable fields, preserves zeros, and protects master-controlled player data", async () => {
+  it("persists all player-authorized fields and preserves zero values", async () => {
     const masterSeed = await master.rpc("save_character_bundle", {
       p_character_id: pjId,
       p_character: null,
@@ -259,10 +259,10 @@ describe.skipIf(!explicitlyEnabled)("character persistence and RLS (dedicated Su
       motivations: "Motivações editadas",
       objectives: "Objetivos editados",
       personal_notes: "Anotações do jogador",
-      realm_origin: "Origem controlada pelo mestre",
-      moral_current: "moral do mestre",
-      modifiers: "modificadores do mestre",
-      pv_current: "0", pv_max: "20",
+      realm_origin: "direct tamper",
+      moral_current: "direct tamper",
+      modifiers: "direct tamper",
+      pv_current: "0", pv_max: "999",
       pe_current: "4", pe_max: "18",
       pm_current: "0", pm_max: "16",
       copper: "0", silver: "2", gold: "0",

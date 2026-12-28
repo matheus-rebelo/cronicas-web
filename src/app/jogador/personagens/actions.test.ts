@@ -7,18 +7,16 @@ const mocks = vi.hoisted(() => ({
   log: vi.fn(),
   revalidatePath: vi.fn(),
   linkedCharacter: vi.fn(),
-  existingPlayerData: vi.fn(),
 }));
 
 vi.mock("@/lib/auth/profile", () => ({ requireRole: mocks.requireRole }));
 vi.mock("@/lib/auth/auth-diagnostics", () => ({ logAuthDiagnostic: mocks.log }));
-vi.mock("@/lib/auth/auth-diagnostics", () => ({ logAuthDiagnostic: mocks.log }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn(async () => ({
-    from: vi.fn((table: string) => ({
+    from: vi.fn(() => ({
       select: vi.fn().mockReturnThis(),
       eq: vi.fn().mockReturnThis(),
-      maybeSingle: table === "characters" ? mocks.linkedCharacter : mocks.existingPlayerData,
+      maybeSingle: mocks.linkedCharacter,
     })),
     rpc: mocks.rpc,
   })),
@@ -35,12 +33,6 @@ describe("player character save action", () => {
     vi.clearAllMocks();
     mocks.requireRole.mockResolvedValue({ id: playerId, role: "jogador" });
     mocks.linkedCharacter.mockResolvedValue({ data: { id: characterId, character_type: "pj", player_id: playerId }, error: null });
-    mocks.existingPlayerData.mockResolvedValue({ data: {
-      realm_origin: "origem definida pelo mestre",
-      moral_current: "moral mestre",
-      modifiers: "modificadores mestre",
-      pv_max: "20", pe_max: "18", pm_max: "16",
-    }, error: null });
     mocks.rpc.mockResolvedValue({ data: characterId, error: null });
   });
 
@@ -63,7 +55,7 @@ describe("player character save action", () => {
     };
   }
 
-  it("checks current ownership and preserves protected values while sending authorized updates", async () => {
+  it("checks current ownership and sends all authorized manual fields to the RPC", async () => {
     const result = await savePlayerCharacter(input());
     expect(result).toEqual({ ok: true, id: characterId });
     expect(mocks.rpc).toHaveBeenCalledWith("save_character_bundle", expect.objectContaining({
@@ -71,10 +63,9 @@ describe("player character save action", () => {
       p_character: null,
       p_player_data: expect.objectContaining({
         appearance: "",
-        realm_origin: "origem definida pelo mestre",
-        moral: "moral mestre",
-        modifiers: "modificadores mestre",
-        pv: "0", pv_max: "20", pe: "4", pe_max: "18", pm: "0", pm_max: "16", copper: "0",
+        realm_origin: "tentativa de alteração",
+        moral: "tentativa de alteração", modifiers: "tentativa de alteração",
+        pv: "0", pv_max: "999", pe: "4", pe_max: "999", pm: "0", pm_max: "999", copper: "0",
       }),
       p_items: [{ item_name: "espada", details: expect.any(String), quantity: "0", is_equipped: false, durability_current: "0", durability_max: "10" }],
       p_conditions: [{ condition_name: "sangrando", intensity: "2", details: "manual" }],

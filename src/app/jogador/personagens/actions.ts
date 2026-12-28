@@ -37,17 +37,6 @@ export async function savePlayerCharacter(input: unknown): Promise<SaveResult> {
       return { ok: false, error: "Esta ficha não está mais vinculada à sua conta." };
     }
 
-    stage = "load-protected-player-values";
-    const current = await supabase
-      .from("character_player_data")
-      .select("realm_origin, moral_current, modifiers, pv_max, pe_max, pm_max")
-      .eq("character_id", id)
-      .maybeSingle();
-    if (current.error) {
-      logAuthDiagnostic({ stage, flow: "save-player-character", error: current.error });
-      return { ok: false, error: "Não foi possível carregar os campos protegidos da ficha." };
-    }
-
     const playerData = parsed.value.playerData;
     stage = "save-player-bundle-rpc";
     const { data, error } = await supabase.rpc("save_character_bundle", {
@@ -61,21 +50,19 @@ export async function savePlayerCharacter(input: unknown): Promise<SaveResult> {
         objectives: playerData.objectives,
         beliefs: playerData.beliefs,
         principles: playerData.principles,
-        // These fields are read-only to players. Preserve authoritative values
-        // from the database rather than trusting submitted form state.
-        realm_origin: current.data?.realm_origin ?? "",
+        realm_origin: playerData.realmOrigin,
         personal_notes: playerData.personalNotes,
         pv: playerData.resources.pv,
-        pv_max: current.data?.pv_max ?? "",
+        pv_max: playerData.resources.pvMax,
         pe: playerData.resources.pe,
-        pe_max: current.data?.pe_max ?? "",
+        pe_max: playerData.resources.peMax,
         pm: playerData.resources.pm,
-        pm_max: current.data?.pm_max ?? "",
-        moral: current.data?.moral_current ?? "",
+        pm_max: playerData.resources.pmMax,
+        moral: playerData.resources.moral,
         copper: playerData.resources.copper,
         silver: playerData.resources.silver,
         gold: playerData.resources.gold,
-        modifiers: current.data?.modifiers ?? "",
+        modifiers: playerData.resources.modifiers,
       },
       p_items: parsed.value.items.map((item) => ({
         item_name: item.itemName,

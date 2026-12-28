@@ -429,7 +429,7 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
         onUploadSettled={handlePortraitUploadSettled}
       />
       {!isMaster ? <p className="rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs leading-5 text-[var(--muted)]">
-        Campos estruturais e mecânicos aparecem somente para leitura. Narrativa, recursos atuais, equipamentos, riquezas e condições autorizados podem ser alterados e salvos abaixo.
+        Identificação estrutural, atributos, perícias, habilidades e nível são somente para leitura. Narrativa, Reino de formação, PV/PE/PM atuais e máximos, Moral, Modificadores, equipamentos, riquezas e condições podem ser editados manualmente.
       </p> : null}
       {isMaster ? (
         <SectionCard title="Identificação">
@@ -670,7 +670,7 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
             <FormField key={key} id={`narrative-${key}`} label={label} value={form.playerData[key]} multiline onChange={(value) => setPlayerData(key, value)} />
           ))}
           <div className="sm:col-span-2">
-            <CatalogSelectField id="realm-origin" label="Reino de formação / procedência" value={form.playerData.realmOrigin} options={realmOptions} readOnly={!isMaster} onChange={isMaster ? (value) => setPlayerData("realmOrigin", value) : undefined} helpText="O mestre controla este campo estrutural. O catálogo oficial de reinos de formação ainda não foi fornecido; texto manual continua disponível." />
+            <CatalogSelectField id="realm-origin" label="Reino de formação / procedência" value={form.playerData.realmOrigin} options={realmOptions} onChange={(value) => setPlayerData("realmOrigin", value)} helpText="Preenchimento manual; não há concessões ou efeitos automáticos. O catálogo oficial de reinos de formação ainda não foi fornecido." />
           </div>
         </div>
       </SectionCard>
@@ -683,10 +683,10 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
             ["pe", "PE atual"], ["peMax", "PE máximo (manual)"],
             ["pm", "PM atual"], ["pmMax", "PM máximo (manual)"], ["moral", "Moral"],
           ] as const).map(([key, label]) => (
-            <FormField key={key} id={`resource-${key}`} label={label} value={form.playerData.resources[key]} inputMode="decimal" readOnly={!isMaster && ["pvMax", "peMax", "pmMax", "moral"].includes(key)} onChange={(value) => setPlayerData(key, value)} helpText={key === "moral" && !isMaster ? "Campo somente para leitura; o mestre controla este valor." : undefined} />
+            <FormField key={key} id={`resource-${key}`} label={label} value={form.playerData.resources[key]} inputMode="decimal" onChange={(value) => setPlayerData(key, value)} />
           ))}
           <div className="sm:col-span-2 lg:col-span-4">
-            <FormField id="resource-modifiers" label="Modificadores / observações (registro manual)" value={form.playerData.resources.modifiers} multiline readOnly={!isMaster} onChange={isMaster ? (value) => setPlayerData("modifiers", value) : undefined} helpText={isMaster ? "Registre valores, origem e observações manualmente. A ficha não aplica modificadores nem recalcula recursos." : "Campo mecânico somente para leitura; o mestre controla este valor."} />
+            <FormField id="resource-modifiers" label="Modificadores mecânicos (registro manual)" value={form.playerData.resources.modifiers} multiline onChange={(value) => setPlayerData("modifiers", value)} helpText="Registre valores, origem e observações manualmente. A ficha não aplica modificadores nem recalcula recursos." />
           </div>
         </div>
       </SectionCard>

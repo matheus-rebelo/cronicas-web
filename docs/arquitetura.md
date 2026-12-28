@@ -49,7 +49,7 @@ Estrutura atual em `src/`: rotas App Router para áreas do mestre/jogador e fich
 
 ## 3. Modelo de dados
 
-O schema inicial de fichas está versionado em `supabase/migrations/20261227160000_characters_and_sheet_data.sql`; retratos, correção da policy Storage e proteção dos máximos de recursos estão nas migrations incrementais `20261227170000_character_portraits.sql`, `20261227180000_fix_character_portraits_rls.sql` e `20261227190000_protect_character_resource_maxima.sql`. Confirme/aplique-as em ordem no projeto Supabase. `profiles` e autenticação são tratados pela migration anterior.
+O schema inicial de fichas está versionado em `supabase/migrations/20261227160000_characters_and_sheet_data.sql`; retratos e correção da policy Storage estão nas migrations `20261227170000_character_portraits.sql` e `20261227180000_fix_character_portraits_rls.sql`. A migration `20261227190000_protect_character_resource_maxima.sql` é histórica; a correção `20261228130000_restore_player_owned_field_edits.sql` neutraliza as restrições antigas. `profiles` e autenticação são tratados pela migration anterior.
 
 | Entidade | Conteúdo e razão de existir |
 |---|---|
@@ -107,7 +107,7 @@ O RLS de linhas não resolve sozinho permissões por coluna. A separação entre
 
 As políticas verificam o vínculo no banco, não confiam em um `character_id` da interface. Os campos editáveis pelo jogador estão em tabela separada; `characters` não permite update de jogador. A role também é verificada no servidor pela consulta autenticada a `profiles` antes das ações. Desvinculação/transferência altera apenas `characters.player_id`; requisições novas do antigo jogador deixam de satisfazer as policies de characters, player data, items, conditions e Storage. URLs assinadas já emitidas permanecem válidas até expirar; novas emissões usam validade de cinco minutos.
 
-O salvamento de jogador passa por uma Server Action SSR que confirma papel, vínculo e tipo PJ antes da RPC transacional `save_character_bundle`. A RPC continua `SECURITY INVOKER`, sem uso de `service_role`. A migration `20261228120000_protect_player_character_fields.sql` estende o trigger existente para preservar no banco `realm_origin`, `moral_current`, `modifiers` e os máximos de PV/PE/PM em gravações diretas ou RPCs do jogador; não altera policies nem grants. A interface e a Server Action também tratam esses campos como controlados pelo mestre.
+O salvamento de jogador passa por uma Server Action SSR que confirma papel, vínculo e tipo PJ antes da RPC transacional `save_character_bundle`. A RPC continua `SECURITY INVOKER`, sem uso de `service_role`; RLS continua limitando as escritas ao PJ vinculado. Jogadores podem editar manualmente valores atuais/máximos de PV/PE/PM, `realm_origin`, `moral_current` e `modifiers`, além das demais colunas autorizadas. A migration corretiva `20261228130000_restore_player_owned_field_edits.sql` neutraliza as sobrescritas do trigger antigo sem mudar policies/grants. A migration `20261228120000_protect_player_character_fields.sql` é supersedida e, se aplicada por uma cadeia de migrations, deve ser seguida pela corretiva.
 
 ## 5. Armazenamento de imagens
 

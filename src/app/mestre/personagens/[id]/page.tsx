@@ -27,7 +27,7 @@ export default async function MasterCharacterPage({ params }: { params: Promise<
       {result.error || !result.data ? (
         <SectionCard title="Falha ao carregar" description="Não foi possível carregar a ficha. Confirme se as migrations estão aplicadas e tente novamente." />
       ) : (
-        <CharacterEditor initial={result.data} mode="mestre" playerOptions={playerOptions} />
+        <CharacterEditor key={result.data.id} initial={result.data} mode="mestre" playerOptions={playerOptions} />
       )}
     </AppFrame>
   );

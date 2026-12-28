@@ -21,7 +21,7 @@ export default async function PlayerCharacterPage({ params }: { params: Promise<
       {result.error || !result.data ? (
         <SectionCard title="Ficha indisponível" description="Não foi possível carregar uma ficha vinculada à sua conta." />
       ) : (
-        <CharacterEditor initial={result.data} mode="jogador" />
+        <CharacterEditor key={result.data.id} initial={result.data} mode="jogador" />
       )}
     </AppFrame>
   );

@@ -304,7 +304,88 @@ describe.skipIf(!explicitlyEnabled)("character persistence and RLS (dedicated Su
     const edited = await master.from("characters").update({ name: "master edit" }).eq("id", pjId).select("id").single();
     expect(edited.error).toBeNull();
     expect(edited.data?.id).toBe(pjId);
+  });
 
+  it("allows full-ficha edits on an owned PJ while preserving administrative identity", async () => {
+    const saved = await player.rpc("save_character_bundle", {
+      p_character_id: pjId,
+      p_character: {
+        name: "Nome editado pelo jogador",
+        age: "idade editada",
+        character_type: "npc",
+        status: "arquivado",
+        player_id: null,
+        mechanical_data: {
+          attributes: { fisico: "d12", agilidade: "d10", mente: "d8", alma: "d6" },
+          ethnicity: "etnia editada",
+          origin: "origem editada",
+          languages: { imperialKnown: true, nativeDialect: "caenori", additionalLanguages: ["fanari"] },
+        },
+      },
+      p_player_data: {
+        appearance: "Aparência editada",
+        pv: "0", pv_max: "12", pe: "3", pe_max: "6", pm: "0", pm_max: "9",
+        realm_origin: "Reino editado", moral: "5", modifiers: "modificadores editados",
+      },
+      p_items: [{ item_name: "escudo", details: "editado", quantity: "0", is_equipped: true, durability_current: "0", durability_max: "10" }],
+      p_conditions: [{ condition_name: "condição editada", intensity: "2", details: "manual" }],
+      p_gm_notes: null,
+    });
+    expect(saved.error).toBeNull();
+    expect(saved.data).toBe(pjId);
+
+    const own = await master.from("characters").select("id, created_by, name, age, character_type, status, player_id, mechanical_data").eq("id", pjId).single();
+    expect(own.data).toMatchObject({
+      name: "Nome editado pelo jogador",
+      age: "idade editada",
+      character_type: "pj",
+      status: "rascunho",
+      player_id: playerId,
+      mechanical_data: expect.objectContaining({
+        attributes: { fisico: "d12", agilidade: "d10", mente: "d8", alma: "d6" },
+        ethnicity: "etnia editada",
+        origin: "origem editada",
+      }),
+    });
+
+    const directOwnEdit = await player.from("characters")
+      .update({
+        id: crypto.randomUUID(),
+        created_by: playerId,
+        player_id: null,
+        character_type: "npc",
+        status: "arquivado",
+        created_at: "2000-01-01T00:00:00.000Z",
+        name: "Nome editado direto",
+        age: "idade direta",
+        mechanical_data: { attributes: { fisico: "d4" }, profile: "perfil direto" },
+      })
+      .eq("id", pjId)
+      .select("id, created_by, player_id, character_type, status, created_at, name, age, mechanical_data")
+      .single();
+    expect(directOwnEdit.error).toBeNull();
+    expect(directOwnEdit.data).toMatchObject({
+      id: pjId,
+      created_by: own.data?.created_by,
+      player_id: playerId,
+      character_type: "pj",
+      status: "rascunho",
+      created_at: expect.any(String),
+      name: "Nome editado direto",
+      age: "idade direta",
+      mechanical_data: { attributes: { fisico: "d4" }, profile: "perfil direto" },
+    });
+
+    const playerData = await master.from("character_player_data").select("pv_current, pv_max, realm_origin, moral_current, modifiers").eq("character_id", pjId).single();
+    expect(playerData.data).toEqual({ pv_current: "0", pv_max: "12", realm_origin: "Reino editado", moral_current: "5", modifiers: "modificadores editados" });
+
+    const other = await player.from("characters").update({ name: "não autorizado" }).eq("id", unlinkedPjId).select("id");
+    expect(other.data).toEqual([]);
+    const npc = await player.from("characters").update({ name: "não autorizado" }).eq("id", npcId).select("id");
+    expect(npc.data).toEqual([]);
+  });
+
+  it("allows the master to confirm deletion of the isolated NPC fixture", async () => {
     const deleted = await master.from("characters").delete().eq("id", npcId).select("id").single();
     if (deleted.error || !deleted.data) throw new Error("Unable to delete the isolated integration fixture.");
     expect(deleted.data.id).toBe(npcId);

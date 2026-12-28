@@ -40,6 +40,14 @@ describe("player character save action", () => {
     return {
       id: characterId,
       data: {
+        name: "Nome editado",
+        age: "41",
+        mechanics: {
+          ...emptyCharacterEditorValue.mechanics,
+          attributes: { ...emptyCharacterEditorValue.mechanics.attributes, fisico: "d12" },
+          origin: "origem editada",
+          languages: { imperialKnown: true, nativeDialect: "caenori", additionalLanguages: ["fanari"] },
+        },
         playerData: {
           ...emptyCharacterEditorValue.playerData,
           realmOrigin: "tentativa de alteração",
@@ -60,7 +68,15 @@ describe("player character save action", () => {
     expect(result).toEqual({ ok: true, id: characterId });
     expect(mocks.rpc).toHaveBeenCalledWith("save_character_bundle", expect.objectContaining({
       p_character_id: characterId,
-      p_character: null,
+      p_character: expect.objectContaining({
+        name: "Nome editado",
+        age: "41",
+        mechanical_data: expect.objectContaining({
+          attributes: expect.objectContaining({ fisico: "d12" }),
+          origin: "origem editada",
+          languages: { imperialKnown: true, nativeDialect: "caenori", additionalLanguages: ["fanari"] },
+        }),
+      }),
       p_player_data: expect.objectContaining({
         appearance: "",
         realm_origin: "tentativa de alteração",

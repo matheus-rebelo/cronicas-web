@@ -84,7 +84,7 @@ erDiagram
 - Supabase Auth autentica; `profiles` guarda o papel, não senha/token.
 - RLS é a barreira do banco, não apenas a navegação da interface.
 - Mestre acessa fichas de seu escopo; jogador lê somente personagem cujo vínculo corresponde ao próprio `auth.uid()`.
-- Alterações estruturais e mecânicas ficam restritas ao mestre conforme a matriz do README. Escritas de jogador limitam-se a dados permitidos e personagens vinculados.
+- O jogador pode preencher e editar integralmente a ficha PJ vinculada. Tipo, estado administrativo, ID, criador e vínculo permanecem sob controle do mestre; ações de ciclo de vida e administração também.
 - `gm_notes` não tem política de leitura/escrita para jogador. Não enviar notas privadas ao cliente, nem mesmo filtradas pela interface.
 - Jogador não pode alterar seu papel. Convite, status Auth e revogação usam o Supabase Auth Admin exclusivamente em módulos/ações de servidor, depois de `requireRole("mestre")`; a chave `SUPABASE_SERVICE_ROLE_KEY` não é enviada ao navegador. Consultas de `profiles` usam o cliente SSR autenticado do mestre e as policies existentes.
 - Convites aceitos validam `token_hash`/tipo pelo callback, conferem a identidade da sessão e o perfil `jogador`; eventual sessão anterior de outro usuário é substituída somente depois da validação do token e sinalizada na tela. A configuração inicial atualiza a conta Auth existente, não cria outra conta.
@@ -93,21 +93,21 @@ erDiagram
 - Reenvio para conta pendente/inconsistente usa o endpoint suportado de recuperação do Auth com callback para ativação, sem apagar/recriar usuário. Para contas ativas o mesmo endpoint usa o callback normal de redefinição.
 - Revogação confirma perfil jogador por SSR/RLS, confirma o usuário Auth, remove pelo Admin API e consulta novamente para confirmar remoção. A FK remove o perfil e define `characters.player_id` como `NULL`; fichas/dados continuam presentes.
 
-O RLS de linhas não resolve sozinho permissões por coluna. A separação entre `characters` e `character_player_data` e a RPC transacional reduzem esse risco; a matriz e as policies atuais negam escrita estrutural ao jogador, inclusive por acesso direto ao Supabase. Listagem Auth, convite e operações administrativas usam `SUPABASE_SERVICE_ROLE_KEY` exclusivamente no servidor, após checagem de papel mestre; não há flexibilização das policies.
+O RLS de linhas não resolve sozinho permissões por coluna. A policy de UPDATE de `characters` só aceita PJs já vinculados ao `auth.uid()` com papel `jogador`; um trigger preserva ID, criador, vínculo, tipo, estado e criação, mas deixa nome, idade e `mechanical_data` editáveis. As policies separadas de player data, itens e condições mantêm o escopo na ficha própria; `gm_notes` e Storage de outros personagens continuam privados. Listagem Auth, convite e operações administrativas usam `SUPABASE_SERVICE_ROLE_KEY` exclusivamente no servidor, após checagem de papel mestre.
 
 ### Políticas RLS conceituais
 
 | Tabela/recurso | Mestre | Jogador |
 |---|---|---|
 | `profiles` | Administrar contas conforme papel aprovado. | Ler o próprio perfil; não alterar o próprio papel. |
-| `characters` | Ler e administrar fichas do escopo aprovado. | Ler somente linhas em que `player_id = auth.uid()`; sem escrita em campos estruturais. |
+| `characters` | Controle integral. | Ler/atualizar somente PJ vinculado; trigger preserva ID, criador, vínculo, tipo e estado. Nome, idade e `mechanical_data` são editáveis. |
 | `character_player_data`, `character_items`, `character_conditions` | Ler/alterar fichas autorizadas. | Ler/alterar somente linhas cuja ficha esteja vinculada à própria conta, e apenas conforme matriz aprovada. |
 | `gm_notes` | Acesso autorizado ao conteúdo privado. | Sem política de leitura ou escrita. |
 | Storage de retratos | Acesso conforme ficha autorizada. | Somente objeto de ficha vinculada e permitido; bucket não público. |
 
-As políticas verificam o vínculo no banco, não confiam em um `character_id` da interface. Os campos editáveis pelo jogador estão em tabela separada; `characters` não permite update de jogador. A role também é verificada no servidor pela consulta autenticada a `profiles` antes das ações. Desvinculação/transferência altera apenas `characters.player_id`; requisições novas do antigo jogador deixam de satisfazer as policies de characters, player data, items, conditions e Storage. URLs assinadas já emitidas permanecem válidas até expirar; novas emissões usam validade de cinco minutos.
+As políticas verificam o vínculo no banco, não confiam em um `character_id` da interface. A role também é verificada no servidor pela consulta autenticada a `profiles` antes das ações. Desvinculação/transferência altera apenas `characters.player_id`; requisições novas do antigo jogador deixam de satisfazer as policies de characters, player data, items, conditions e Storage. URLs assinadas já emitidas permanecem válidas até expirar; novas emissões usam validade de cinco minutos.
 
-O salvamento de jogador passa por uma Server Action SSR que confirma papel, vínculo e tipo PJ antes da RPC transacional `save_character_bundle`. A RPC continua `SECURITY INVOKER`, sem uso de `service_role`; RLS continua limitando as escritas ao PJ vinculado. Jogadores podem editar manualmente valores atuais/máximos de PV/PE/PM, `realm_origin`, `moral_current` e `modifiers`, além das demais colunas autorizadas. A migration corretiva `20261228130000_restore_player_owned_field_edits.sql` neutraliza as sobrescritas do trigger antigo sem mudar policies/grants. A migration `20261228120000_protect_player_character_fields.sql` é supersedida e, se aplicada por uma cadeia de migrations, deve ser seguida pela corretiva.
+O salvamento do jogador passa por uma Server Action SSR que confirma papel, vínculo e tipo PJ antes de chamar a RPC transacional `save_character_bundle` com nome, idade, `mechanical_data`, player data, itens e condições. A RPC continua `SECURITY INVOKER`, sem uso de `service_role`. A migration `20261228140000_allow_linked_player_full_sheet_edits.sql` restaura a edição dos máximos de recursos, adiciona UPDATE limitado ao PJ vinculado e preserva os campos administrativos pelo trigger. A migration `20261228120000_protect_player_character_fields.sql` é supersedida pela `20261228130000_restore_player_owned_field_edits.sql`; a migration 05.1 vem depois delas.
 
 ## 5. Armazenamento de imagens
 

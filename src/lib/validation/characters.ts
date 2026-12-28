@@ -364,18 +364,27 @@ export function parseMasterCharacterInput(input: unknown): ValidationResult<Char
 }
 
 export function parsePlayerCharacterInput(input: unknown): ValidationResult<{
+  name: string;
+  age: string;
+  mechanics: ManualMechanics;
   playerData: PlayerDataInput;
   items: CharacterItemInput[];
   conditions: CharacterConditionInput[];
 }> {
   if (!isRecord(input)) return invalid("Dados da ficha inválidos.");
+  const name = readText(input.name, "name");
+  const age = readText(input.age, "age");
+  const mechanics = readMechanics(input.mechanics);
   const playerData = readPlayerData(input.playerData);
   const items = readItems(input.items);
   const conditions = readConditions(input.conditions);
+  if (!name.ok) return invalid(name.error);
+  if (!age.ok) return invalid(age.error);
+  if (!mechanics.ok) return invalid(mechanics.error);
   if (!playerData.ok) return invalid(playerData.error);
   if (!items.ok) return invalid(items.error);
   if (!conditions.ok) return invalid(conditions.error);
-  return valid({ playerData: playerData.value, items: items.value, conditions: conditions.value });
+  return valid({ name: name.value, age: age.value, mechanics: mechanics.value, playerData: playerData.value, items: items.value, conditions: conditions.value });
 }
 
 export function parseCharacterId(input: unknown): string | null {

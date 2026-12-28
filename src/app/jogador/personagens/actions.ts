@@ -5,7 +5,7 @@ import { requireRole } from "@/lib/auth/profile";
 import { logAuthDiagnostic } from "@/lib/auth/auth-diagnostics";
 import { parseCharacterId, parsePlayerCharacterInput } from "@/lib/validation/characters";
 import { createClient } from "@/lib/supabase/server";
-import { encodeCharacterItemDetails } from "@/lib/characters/item-metadata";
+import { toRpcConditions, toRpcItems, toRpcPlayerCharacterUpdate, toRpcPlayerData } from "@/lib/characters/rpc-mappers";
 import type { SaveResult } from "@/types/characters";
 
 export async function savePlayerCharacter(input: unknown): Promise<SaveResult> {
@@ -41,42 +41,10 @@ export async function savePlayerCharacter(input: unknown): Promise<SaveResult> {
     stage = "save-player-bundle-rpc";
     const { data, error } = await supabase.rpc("save_character_bundle", {
       p_character_id: id,
-      p_character: null,
-      p_player_data: {
-        appearance: playerData.appearance,
-        history: playerData.history,
-        personality: playerData.personality,
-        motivations: playerData.motivations,
-        objectives: playerData.objectives,
-        beliefs: playerData.beliefs,
-        principles: playerData.principles,
-        realm_origin: playerData.realmOrigin,
-        personal_notes: playerData.personalNotes,
-        pv: playerData.resources.pv,
-        pv_max: playerData.resources.pvMax,
-        pe: playerData.resources.pe,
-        pe_max: playerData.resources.peMax,
-        pm: playerData.resources.pm,
-        pm_max: playerData.resources.pmMax,
-        moral: playerData.resources.moral,
-        copper: playerData.resources.copper,
-        silver: playerData.resources.silver,
-        gold: playerData.resources.gold,
-        modifiers: playerData.resources.modifiers,
-      },
-      p_items: parsed.value.items.map((item) => ({
-        item_name: item.itemName,
-        details: encodeCharacterItemDetails(item),
-        quantity: item.quantity,
-        is_equipped: item.isEquipped,
-        durability_current: item.durabilityCurrent,
-        durability_max: item.durabilityMax,
-      })),
-      p_conditions: parsed.value.conditions.map((condition) => ({
-        condition_name: condition.conditionName,
-        intensity: condition.intensity,
-        details: condition.details,
-      })),
+      p_character: toRpcPlayerCharacterUpdate(parsed.value),
+      p_player_data: toRpcPlayerData(playerData),
+      p_items: toRpcItems(parsed.value.items),
+      p_conditions: toRpcConditions(parsed.value.conditions),
       p_gm_notes: null,
     });
 

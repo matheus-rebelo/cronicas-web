@@ -105,20 +105,20 @@ Mecânicas, valores, fórmulas, conversão monetária, catálogos e distinções
 
 ### Matriz de permissões
 
-Esta é a referência central de acesso implementada. Todo acesso de jogador se limita a personagens PJ vinculados à sua conta; esta etapa não amplia as permissões de edição estrutural.
+Esta é a referência central de acesso implementada. Todo acesso de jogador se limita a PJs vinculados à sua conta; o jogador pode preencher e editar a própria ficha integralmente, sem administrar a conta ou o vínculo.
 
 | Operação/informação | Mestre | Jogador |
 |---|---|---|
 | Criar, excluir, duplicar, arquivar/restaurar, vincular/desvincular fichas | Permitido | Proibido |
 | Consultar fichas de outros jogadores e gerenciar usuários | Permitido | Proibido |
-| Nome e idade | Permitido | Somente leitura |
+| Nome e idade | Permitido | Permitido na própria ficha |
 | Retrato e conteúdo narrativo | Permitido | Permitido |
 | Reino de formação, Moral e modificadores mecânicos | Permitido | Permitido |
-| Atributos, perícias, opções mecânicas, habilidades e nível | Permitido | Somente leitura |
-| Atualizar PV/PE/PM atuais e máximos; inventário, moedas, durabilidade e condições | Permitido | Permitido |
+| Etnia, origem, atributos, perícias, idiomas, talentos, perfil, habilidades, nível e derivados | Permitido | Permitido na própria ficha |
+| PV/PE/PM atuais e máximos; inventário, moedas, durabilidade e condições | Permitido | Permitido na própria ficha |
 | Anotações pessoais | Permitido | Permitido |
 | Anotações privadas do mestre e NPCs privados | Permitido | Sem acesso |
-| Ajustes estruturais | Permitido conforme regras/autorização | Somente se explicitamente autorizado |
+| Tipo, estado, criador e vínculo da ficha; funções e operações administrativas | Permitido | Somente leitura/proibido |
 
 ### Decisões funcionais pendentes
 
@@ -173,7 +173,7 @@ O `.env.local` deve conter `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PU
 
 ### Configuração do Supabase
 
-1. Migrations de base seguem em ordem: `20261227150000_create_profiles.sql`, `20261227160000_characters_and_sheet_data.sql`, `20261227170000_character_portraits.sql`, `20261227180000_fix_character_portraits_rls.sql` e `20261227190000_protect_character_resource_maxima.sql`. Para corrigir permissões de edição, aplique depois `20261228130000_restore_player_owned_field_edits.sql`. `20261228120000_protect_player_character_fields.sql` foi supersedida e não deve ser executada isoladamente; se uma ferramenta de deploy insistir em aplicá-la por estar pendente no histórico, a `20261228130000` deve vir em seguida para restaurar os campos editáveis. As policies RLS permanecem inalteradas.
+1. Migrations de base seguem em ordem: `20261227150000_create_profiles.sql`, `20261227160000_characters_and_sheet_data.sql`, `20261227170000_character_portraits.sql`, `20261227180000_fix_character_portraits_rls.sql` e `20261227190000_protect_character_resource_maxima.sql`. Depois aplique `20261228130000_restore_player_owned_field_edits.sql` e `20261228140000_allow_linked_player_full_sheet_edits.sql`. A `20261228120000_protect_player_character_fields.sql` é intermediária e restritiva; se estiver pendente em uma ferramenta de migrations, deve ser seguida pela `20261228130000` antes da `20261228140000`. A migration final libera os máximos de recursos e adiciona UPDATE restrito ao PJ vinculado com proteção dos campos administrativos. A RLS continua restringindo fichas próprias, NPCs e conteúdo privado.
 2. Em Authentication, habilite e-mail/senha, desabilite cadastro público e configure o envio de e-mails/templates de convite e recuperação. Adicione `http://localhost:3000/auth/callback` e `https://cronicas-web-seven.vercel.app/auth/callback` à lista de Redirect URLs permitidos. Mantenha a URL do projeto Supabase (Site URL) alinhada ao domínio público oficial para redirects padrão do Auth.
 3. Provisione a conta do primeiro mestre pelo Supabase Auth e promova-a pelo procedimento SQL abaixo. O trigger cria contas novas com perfil de jogador. Depois de promover o mestre, convites e revogação são feitos em `/mestre/jogadores`.
 4. Para promover a primeira conta, substitua o texto de exemplo pelo e-mail exato no SQL Editor e execute como administrador. Confirme que retorna exatamente uma linha antes de prosseguir. Contas convidadas depois recebem papel jogador pelo trigger:
@@ -206,6 +206,6 @@ Os catálogos TypeScript ficam em `src/data/rpg-catalogs.ts`. Entradas não list
 
 Sem a migration de fichas aplicada ou um perfil válido, as operações falham de forma fechada. Convites e revogação no painel requerem a chave administrativa somente no ambiente de servidor. O teste unitário roda com `npm.cmd test`. Testes de integração do Supabase ficam ignorados por padrão; para executá-los, use um projeto **isolado de teste**, contas de mestre/jogador próprias e defina `CRONICAS_ALLOW_SUPABASE_INTEGRATION_TESTS=YES_USE_DEDICATED_TEST_PROJECT`, `SUPABASE_TEST_URL`, `SUPABASE_TEST_PUBLISHABLE_KEY`, `SUPABASE_TEST_MASTER_EMAIL`, `SUPABASE_TEST_MASTER_PASSWORD`, `SUPABASE_TEST_PLAYER_EMAIL` e `SUPABASE_TEST_PLAYER_PASSWORD`. Para o caso opcional de transferência entre duas contas, defina também `SUPABASE_TEST_SECOND_PLAYER_EMAIL` e `SUPABASE_TEST_SECOND_PLAYER_PASSWORD`. Nunca use o projeto de produção nesses testes.
 
-`npm.cmd run dev` inicia a aplicação. Login, recuperação e logout usam Supabase Auth; rotas de mestre/jogador verificam sessão e papel no servidor, e RLS protege o banco. Fichas e listas relacionadas são salvas em uma única chamada transacional, sem salvamento automático. Retratos usam o bucket privado; o jogador pode editar manualmente os valores atuais e máximos de PV/PE/PM da própria ficha vinculada.
+`npm.cmd run dev` inicia a aplicação. Login, recuperação e logout usam Supabase Auth; rotas de mestre/jogador verificam sessão e papel no servidor, e RLS protege o banco. Fichas e listas relacionadas são salvas em uma única chamada transacional, sem salvamento automático. Retratos usam o bucket privado; o jogador pode editar manualmente todos os campos de sua própria ficha PJ vinculada.
 
 Os painéis usam navegação contextual e controles com foco visível; listas administrativas de fichas passam a cartões em telas pequenas. No editor, alterações pendentes são avisadas ao sair por link, logout, voltar/fechar ou atualizar; o salvamento mostra estado e resposta e bloqueia envios duplicados.

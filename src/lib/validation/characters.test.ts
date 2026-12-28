@@ -30,22 +30,31 @@ describe("character input validation", () => {
     if (!result.ok) expect(result.error).toContain("numérico");
   });
 
-  it("accepts only player-editable data and does not return mechanical fields", () => {
+  it("accepts full player-owned sheet data while excluding admin fields and notes", () => {
     const result = parsePlayerCharacterInput({
+      name: "Jogador editou",
+      age: "34",
       playerData: emptyCharacterEditorValue.playerData,
       items: [],
       conditions: [],
-      mechanics: { attributes: { fisico: "tampering" }, languages: { imperialKnown: true, nativeDialect: "caenori", additionalLanguages: ["fanari"] } },
-      languages: { imperialKnown: true, nativeDialect: "caenori", additionalLanguages: ["fanari"] },
+      mechanics: { ...emptyCharacterEditorValue.mechanics, attributes: { fisico: "tampering", agilidade: "", mente: "", alma: "" }, languages: { imperialKnown: true, nativeDialect: "caenori", additionalLanguages: ["fanari"] } },
       gmNotes: ["must not be accepted"],
-      trainingAbilities: [{ track: "forged", name: "forged" }],
+      characterType: "npc",
+      status: "arquivado",
+      playerId: "someone else",
     });
 
     expect(result.ok).toBe(true);
     if (result.ok) {
-      expect(result.value).not.toHaveProperty("mechanics");
+      expect(result.value.name).toBe("Jogador editou");
+      expect(result.value.age).toBe("34");
+      expect(result.value.mechanics.attributes.fisico).toBe("tampering");
+      expect(result.value.mechanics.languages.nativeDialect).toBe("caenori");
       expect(result.value).not.toHaveProperty("gmNotes");
       expect(result.value).not.toHaveProperty("trainingAbilities");
+      expect(result.value).not.toHaveProperty("characterType");
+      expect(result.value).not.toHaveProperty("status");
+      expect(result.value).not.toHaveProperty("playerId");
     }
   });
 
@@ -105,6 +114,7 @@ describe("character input validation", () => {
 
   it("preserves zero values as entered and distinct from empty fields", () => {
     const result = parsePlayerCharacterInput({
+      ...emptyCharacterEditorValue,
       playerData: { ...emptyCharacterEditorValue.playerData, resources: { ...emptyCharacterEditorValue.playerData.resources, pv: "0", pvMax: "0" } },
       items: [{ itemName: "", details: "", category: "", section: "", quantity: "0", isEquipped: false, durabilityCurrent: "0", durabilityMax: "0" }],
       conditions: [],

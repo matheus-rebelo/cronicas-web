@@ -60,6 +60,8 @@ O schema inicial de fichas está versionado em `supabase/migrations/202612271600
 | `character_conditions` | Condições múltiplas com nome, intensidade e detalhes manuais; sem aplicação automática de efeitos. |
 | `gm_notes` | Notas privadas com personagem, autor e conteúdo em tabela separada; RLS nega acesso a jogadores. |
 
+O painel apresenta nome e e-mail disponíveis em `auth.users.user_metadata`/`auth.users.email`, consultados somente pelo servidor com a chave administrativa. Não foi adicionada coluna ou tabela de jogadores. O nome de exibição do convite é metadado de Auth; o papel continua em `profiles` e é criado como `jogador` pelo trigger existente.
+
 Campos narrativos conhecidos (aparência, histórico, personalidade, motivações, objetivos, crenças e princípios) cabem em `character_player_data`; identidade e vínculo ficam em `characters`. Valores mecânicos variáveis e sem esquema autoral completo ficam juntos em um objeto manual, não em relações de concessão. Inventário e anotações privadas são relacionados por terem cardinalidade/privacidade próprias. Nenhum tipo, valor de regra ou atributo calculado é presumido.
 
 ### Diagrama entidade-relacionamento
@@ -84,10 +86,10 @@ erDiagram
 - Mestre acessa fichas de seu escopo; jogador lê somente personagem cujo vínculo corresponde ao próprio `auth.uid()`.
 - Alterações estruturais e mecânicas ficam restritas ao mestre conforme a matriz do README. Escritas de jogador limitam-se a dados permitidos e personagens vinculados.
 - `gm_notes` não tem política de leitura/escrita para jogador. Não enviar notas privadas ao cliente, nem mesmo filtradas pela interface.
-- Jogador não pode alterar seu papel. Administração de papel e escrita de mestre exigem políticas/fluxo seguro; nenhuma chave administrativa pode ir ao navegador.
-- Revogação, convites, quantidade de mestres e permissão campo a campo continuam sujeitas às decisões do README. Implementar RLS em conformidade após aprovação.
+- Jogador não pode alterar seu papel. Convite e revogação usam o Supabase Auth Admin exclusivamente em módulos/ações de servidor, depois de `requireRole("mestre")`; a chave `SUPABASE_SERVICE_ROLE_KEY` não é enviada ao navegador.
+- Convites aceitos usam o callback de Auth, definem senha e recebem papel jogador pelo trigger. Revogação remove a conta Auth/perfil; `characters.player_id` usa `ON DELETE SET NULL`, preservando fichas e dados relacionados.
 
-O RLS de linhas não resolve sozinho permissões por coluna. A separação entre `characters` e `character_player_data` reduz esse risco; ainda será necessário definir políticas de escrita e garantir que jogadores não alterem campos estruturais via acesso direto ao Supabase.
+O RLS de linhas não resolve sozinho permissões por coluna. A separação entre `characters` e `character_player_data` e a RPC transacional reduzem esse risco; a matriz e as policies atuais negam escrita estrutural ao jogador, inclusive por acesso direto ao Supabase. Convites, leitura administrativa da lista Auth e revogação usam `SUPABASE_SERVICE_ROLE_KEY` exclusivamente no servidor, após checagem de papel mestre.
 
 ### Políticas RLS conceituais
 
@@ -99,7 +101,7 @@ O RLS de linhas não resolve sozinho permissões por coluna. A separação entre
 | `gm_notes` | Acesso autorizado ao conteúdo privado. | Sem política de leitura ou escrita. |
 | Storage de retratos | Acesso conforme ficha autorizada. | Somente objeto de ficha vinculada e permitido; bucket não público. |
 
-As políticas verificam o vínculo no banco, não confiam em um `character_id` da interface. Os campos editáveis pelo jogador estão em tabela separada; `characters` não permite update de jogador. A role também é verificada no servidor pela consulta autenticada a `profiles` antes das ações.
+As políticas verificam o vínculo no banco, não confiam em um `character_id` da interface. Os campos editáveis pelo jogador estão em tabela separada; `characters` não permite update de jogador. A role também é verificada no servidor pela consulta autenticada a `profiles` antes das ações. Desvinculação/transferência altera apenas `characters.player_id`; requisições novas do antigo jogador deixam de satisfazer as policies de characters, player data, items, conditions e Storage. URLs assinadas já emitidas permanecem válidas até expirar; novas emissões usam validade de cinco minutos.
 
 ## 5. Armazenamento de imagens
 
@@ -126,7 +128,7 @@ Vercel é o destino previsto. Desenvolvimento, preview e produção devem manter
 
 - **DP-07:** backup e restauração antes de produção.
 - **DP-09:** ambiente/condições para medir RNF-03.
-- Aplicar/revisar migrations 03, 03.1 e 03.2 no projeto Supabase.
+- Aplicar/revisar migrations 03, 03.1 e 03.2 no projeto Supabase. O Incremento 04 não adiciona schema nem migration.
 - Revisar/aplicar a migration de fichas após conferir o schema e policies no projeto Supabase.
 - **DP-22:** definir ambientes e configuração da Vercel/Supabase.
 - DP-17 está atendida pelo salvamento manual em uma RPC transacional; não há autosave. DP-21 (versões/pacotes) está definida no `package.json`.

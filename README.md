@@ -105,7 +105,7 @@ Mecânicas, valores, fórmulas, conversão monetária, catálogos e distinções
 
 ### Matriz de permissões
 
-Esta é a referência central. **A matriz abaixo ainda é proposta integralmente**, não uma aprovação; até aprovação, não conceder permissões ao jogador por inferência. Todo acesso de jogador se limita a personagens vinculados à sua conta.
+Esta é a referência central de acesso implementada. Todo acesso de jogador se limita a personagens PJ vinculados à sua conta; esta etapa não amplia as permissões de edição estrutural.
 
 | Operação/informação | Mestre | Jogador |
 |---|---|---|
@@ -121,9 +121,9 @@ Esta é a referência central. **A matriz abaixo ainda é proposta integralmente
 
 ### Decisões funcionais pendentes
 
-- **DP-01/11:** sem cadastro público; convite de jogador por e-mail pelo mestre e definição de senha pelo convidado.
-- **DP-02/13:** aprovar matriz e permissões exatas dos jogadores; negação por padrão até aprovação.
-- **DP-12:** aprovar um mestre inicial, múltiplos personagens por jogador, vínculo de PJ com uma conta por vez e revogação sem exclusão.
+- **DP-01/11:** implementados cadastro público desabilitado, convite de jogador por e-mail pelo mestre, callback de confirmação e definição de senha pelo convidado.
+- **DP-02/13:** matriz desta seção aplicada; ações estruturais continuam negadas a jogadores.
+- **DP-12:** um mestre inicial, múltiplos PJs por jogador, um vínculo por PJ e revogação de acesso implementados. Revogar remove a conta Auth/perfil e desvincula, sem excluir, fichas e dados.
 - **DP-03/14:** aprovar ficha completa para PJ e modelo simplificado exclusivo para NPC, inclusive campos livres e derivados manuais; não altera regras do RPG.
 - **DP-15:** aprovar estados administrativos rascunho/ativo/arquivado e transições; morte não altera estado automaticamente.
 - **DP-04/16:** proposta antiga de ajustar automaticamente recursos máximos não se aplica ao escopo manual; os valores serão digitados/editados sem recálculo. DP-16 é referência histórica consolidada em DP-04.
@@ -168,14 +168,14 @@ npm.cmd run dev
 
 Para produção local, use `npm.cmd run build` e `npm.cmd start`. Verificações disponíveis: `npm.cmd run typecheck` e `npm.cmd run lint`.
 
-O `.env.local` deve conter `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, obtidas no projeto Supabase autorizado. `NEXT_PUBLIC_SITE_URL` deve apontar para a origem local/de produção para que links de recuperação sejam corretos (em desenvolvimento, o padrão é `http://localhost:3000`). Não coloque valores reais no `.env.example` nem versione `.env.local`. Não é necessária chave `service_role` na aplicação.
+O `.env.local` deve conter `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, obtidas no projeto Supabase autorizado. `NEXT_PUBLIC_SITE_URL` deve apontar para a origem local/de produção para links de convite e recuperação (em desenvolvimento, o padrão é `http://localhost:3000`). O painel administrativo também requer `SUPABASE_SERVICE_ROLE_KEY`, somente no servidor, para convites, listagem de dados Auth e revogação. Nunca use prefixo `NEXT_PUBLIC` nesta chave nem a inclua em código, logs, documentação com valor real ou bundle do navegador. Não versione `.env.local`.
 
 ### Configuração do Supabase
 
 1. Aplique as migrations em ordem. Se a de perfis ainda não estiver aplicada, execute `supabase/migrations/20261227150000_create_profiles.sql`; depois execute as migrations de fichas `20261227160000_characters_and_sheet_data.sql`, `20261227170000_character_portraits.sql`, `20261227180000_fix_character_portraits_rls.sql` e `20261227190000_protect_character_resource_maxima.sql`. Podem ser aplicadas pelo SQL Editor ou pelo fluxo de migrations já adotado. As migrations adicionais corrigem a policy do Storage e impedem jogadores de alterar os valores máximos de PV/PE/PM.
-2. Em Authentication, habilite e-mail/senha e desabilite cadastro público. Adicione `http://localhost:3000/auth/callback` e a URL de produção correspondente à lista de Redirect URLs permitidos.
-3. Depois de aplicar a migration, convide a conta inicial pela administração do Supabase Auth. O trigger cria seu perfil como jogador.
-4. Para promover a primeira conta, substitua o texto de exemplo pelo e-mail exato no SQL Editor e execute como administrador. Confirme que retorna exatamente uma linha antes de prosseguir:
+2. Em Authentication, habilite e-mail/senha, desabilite cadastro público e configure o envio de e-mails/templates de convite e recuperação. Adicione `http://localhost:3000/auth/callback` e a URL de produção correspondente à lista de Redirect URLs permitidos.
+3. Provisione a conta do primeiro mestre pelo Supabase Auth e promova-a pelo procedimento SQL abaixo. O trigger cria contas novas com perfil de jogador. Depois de promover o mestre, convites e revogação são feitos em `/mestre/jogadores`.
+4. Para promover a primeira conta, substitua o texto de exemplo pelo e-mail exato no SQL Editor e execute como administrador. Confirme que retorna exatamente uma linha antes de prosseguir. Contas convidadas depois recebem papel jogador pelo trigger:
 
    ```sql
    update public.profiles as p
@@ -193,6 +193,6 @@ O `.env.local` deve conter `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PU
 
 Os catálogos TypeScript ficam em `src/data/rpg-catalogs.ts`. Entradas não listadas no documento autoral permanecem vazias, com preenchimento manual disponível; não completar os catálogos por inferência.
 
-Sem a migration de fichas aplicada ou um perfil válido, as operações falham de forma fechada. O teste unitário roda com `npm.cmd test`. Testes de integração do Supabase ficam ignorados por padrão; para executá-los, use um projeto **isolado de teste**, contas de mestre/jogador próprias e defina `CRONICAS_ALLOW_SUPABASE_INTEGRATION_TESTS=YES_USE_DEDICATED_TEST_PROJECT`, `SUPABASE_TEST_URL`, `SUPABASE_TEST_PUBLISHABLE_KEY`, `SUPABASE_TEST_MASTER_EMAIL`, `SUPABASE_TEST_MASTER_PASSWORD`, `SUPABASE_TEST_PLAYER_EMAIL` e `SUPABASE_TEST_PLAYER_PASSWORD`. Nunca use o projeto de produção nesses testes.
+Sem a migration de fichas aplicada ou um perfil válido, as operações falham de forma fechada. Convites e revogação no painel requerem a chave administrativa somente no ambiente de servidor. O teste unitário roda com `npm.cmd test`. Testes de integração do Supabase ficam ignorados por padrão; para executá-los, use um projeto **isolado de teste**, contas de mestre/jogador próprias e defina `CRONICAS_ALLOW_SUPABASE_INTEGRATION_TESTS=YES_USE_DEDICATED_TEST_PROJECT`, `SUPABASE_TEST_URL`, `SUPABASE_TEST_PUBLISHABLE_KEY`, `SUPABASE_TEST_MASTER_EMAIL`, `SUPABASE_TEST_MASTER_PASSWORD`, `SUPABASE_TEST_PLAYER_EMAIL` e `SUPABASE_TEST_PLAYER_PASSWORD`. Para o caso opcional de transferência entre duas contas, defina também `SUPABASE_TEST_SECOND_PLAYER_EMAIL` e `SUPABASE_TEST_SECOND_PLAYER_PASSWORD`. Nunca use o projeto de produção nesses testes.
 
 `npm.cmd run dev` inicia a aplicação. Login, recuperação e logout usam Supabase Auth; rotas de mestre/jogador verificam sessão e papel no servidor, e RLS protege o banco. Fichas e listas relacionadas são salvas em uma única chamada transacional, sem salvamento automático. Retratos usam o bucket privado; uma migration incremental protege também os máximos de PV/PE/PM contra alterações feitas por jogadores.

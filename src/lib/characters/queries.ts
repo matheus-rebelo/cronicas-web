@@ -173,7 +173,7 @@ export async function getCharacterEditorData(
     if (value.portraitPath) {
       const { data: signed } = await supabase.storage
         .from("character-portraits")
-        .createSignedUrl(value.portraitPath, 60 * 60);
+        .createSignedUrl(value.portraitPath, 60 * 5);
       value.portraitUrl = signed?.signedUrl ?? null;
     }
 

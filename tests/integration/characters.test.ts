@@ -6,7 +6,9 @@ const explicitlyEnabled = process.env.CRONICAS_ALLOW_SUPABASE_INTEGRATION_TESTS 
 describe.skipIf(!explicitlyEnabled)("character persistence and RLS (dedicated Supabase test project)", () => {
   let master: SupabaseClient;
   let player: SupabaseClient;
+  let transferPlayer: SupabaseClient | null = null;
   let playerId = "";
+  let transferPlayerId = "";
   let pjId = "";
   let npcId = "";
   let unlinkedPjId = "";
@@ -35,6 +37,17 @@ describe.skipIf(!explicitlyEnabled)("character persistence and RLS (dedicated Su
     const profile = await master.from("profiles").select("id, role").eq("id", playerLogin.data.user.id).single();
     if (profile.error || profile.data.role !== "jogador") throw new Error("The player test account must have the jogador profile.");
     playerId = profile.data.id;
+
+    const transferEmail = process.env.SUPABASE_TEST_SECOND_PLAYER_EMAIL;
+    const transferPassword = process.env.SUPABASE_TEST_SECOND_PLAYER_PASSWORD;
+    if (transferEmail && transferPassword) {
+      transferPlayer = createClient(url, publishableKey, { auth: { persistSession: false, autoRefreshToken: false } });
+      const transferLogin = await transferPlayer.auth.signInWithPassword({ email: transferEmail, password: transferPassword });
+      if (transferLogin.error || !transferLogin.data.user) throw new Error("Unable to sign in the dedicated transfer test account.");
+      const transferProfile = await master.from("profiles").select("id, role").eq("id", transferLogin.data.user.id).single();
+      if (transferProfile.error || transferProfile.data.role !== "jogador") throw new Error("The transfer test account must have the jogador profile.");
+      transferPlayerId = transferProfile.data.id;
+    }
 
     const createCharacter = async (characterType: "pj" | "npc", linkedPlayerId: string | null) => {
       const result = await master.rpc("save_character_bundle", {
@@ -75,6 +88,7 @@ describe.skipIf(!explicitlyEnabled)("character persistence and RLS (dedicated Su
     }
     await master.auth.signOut();
     if (player) await player.auth.signOut();
+    if (transferPlayer) await transferPlayer.auth.signOut();
   });
 
   it("persists a master-created PJ and its related manual values", async () => {
@@ -132,6 +146,39 @@ describe.skipIf(!explicitlyEnabled)("character persistence and RLS (dedicated Su
     expect(ownSignedUrl.error).toBeNull();
     expect(ownSignedUrl.data?.signedUrl).toBeTruthy();
     expect(npcSignedUrl.data).toBeNull();
+  });
+
+  it("revokes player database and Storage access immediately when a PJ is unlinked", async () => {
+    const unlinked = await master.from("characters").update({ player_id: null }).eq("id", pjId).eq("character_type", "pj").select("id").single();
+    expect(unlinked.error).toBeNull();
+
+    const character = await player.from("characters").select("id").eq("id", pjId);
+    const details = await player.from("character_player_data").select("character_id").eq("character_id", pjId);
+    const items = await player.from("character_items").select("id").eq("character_id", pjId);
+    const portrait = await player.storage.from("character-portraits").createSignedUrl(`${pjId}/portrait`, 60);
+    expect(character.data).toEqual([]);
+    expect(details.data).toEqual([]);
+    expect(items.data).toEqual([]);
+    expect(portrait.data).toBeNull();
+
+    const relinked = await master.from("characters").update({ player_id: playerId }).eq("id", pjId).eq("character_type", "pj").select("id").single();
+    expect(relinked.error).toBeNull();
+    const restored = await player.from("characters").select("id").eq("id", pjId);
+    expect(restored.data?.map((row) => row.id)).toEqual([pjId]);
+  });
+
+  it.skipIf(!process.env.SUPABASE_TEST_SECOND_PLAYER_EMAIL || !process.env.SUPABASE_TEST_SECOND_PLAYER_PASSWORD)("transfers a PJ and immediately moves database access to the new player", async () => {
+    const moved = await master.from("characters").update({ player_id: transferPlayerId }).eq("id", pjId).eq("character_type", "pj").select("id").single();
+    expect(moved.error).toBeNull();
+    const oldOwner = await player.from("characters").select("id").eq("id", pjId);
+    const newOwner = await transferPlayer!.from("characters").select("id").eq("id", pjId);
+    const oldData = await player.from("character_player_data").select("character_id").eq("character_id", pjId);
+    expect(oldOwner.data).toEqual([]);
+    expect(oldData.data).toEqual([]);
+    expect(newOwner.data?.map((row) => row.id)).toEqual([pjId]);
+
+    const restored = await master.from("characters").update({ player_id: playerId }).eq("id", pjId).eq("character_type", "pj").select("id").single();
+    expect(restored.error).toBeNull();
   });
 
   it("allows authorized player fields to persist but blocks direct structural edits", async () => {

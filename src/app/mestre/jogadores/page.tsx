@@ -1,7 +1,9 @@
 import { AppFrame } from "@/components/layout/app-frame";
+import { PlayerManagementPanel } from "@/components/mestre/player-management-panel";
 import { SectionCard } from "@/components/ui/section-card";
 import { requireRole } from "@/lib/auth/profile";
-import { listPlayerProfiles } from "@/lib/characters/queries";
+import { getMasterPlayerDirectory } from "@/lib/characters/player-directory";
+import type { PlayerDirectory } from "@/lib/characters/player-directory";
 
 const navigation = [
   { href: "/mestre", label: "Painel" },
@@ -12,19 +14,16 @@ const navigation = [
 
 export default async function PlayersPage() {
   await requireRole("mestre");
-  const players = await listPlayerProfiles();
+  let directory: PlayerDirectory | null = null;
+  try {
+    directory = await getMasterPlayerDirectory();
+  } catch {
+    directory = null;
+  }
 
-  return (
-    <AppFrame title="Jogadores" description="Perfis autorizados a receber vínculos de personagens." navigation={navigation}>
-      <SectionCard title="Contas de jogador" description="Convites e gerenciamento de contas não fazem parte deste incremento.">
-        {players.length === 0 ? (
-          <p className="text-sm text-[var(--muted)]">Nenhum perfil de jogador disponível.</p>
-        ) : (
-          <ul className="divide-y divide-[var(--border)]">
-            {players.map((player) => <li key={player.id} className="py-3 font-mono text-xs text-[var(--muted)]">{player.id}</li>)}
-          </ul>
-        )}
-      </SectionCard>
-    </AppFrame>
-  );
+  return <AppFrame title="Jogadores" description="Convites, contas e vínculos de PJ. Operações administrativas são verificadas no servidor." navigation={navigation}>
+    {directory ? <PlayerManagementPanel {...directory} /> : (
+      <SectionCard title="Falha ao carregar jogadores" description="Não foi possível consultar a lista. Verifique a configuração administrativa do Supabase no servidor." />
+    )}
+    </AppFrame>;
 }

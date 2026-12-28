@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mapCharacterDerived, mapCharacterResources } from "./mappers";
+import { mapCharacterDerived, mapCharacterResources, mapTrainingAbilities } from "./mappers";
 
 describe("character persistence mappings", () => {
   it("loads zero-valued current and maximum resources without turning them into empty fields", () => {
@@ -16,5 +16,15 @@ describe("character persistence mappings", () => {
     expect(mapCharacterDerived({ naturalDefense: "11", actionDice: "3" })).toEqual({
       naturalDefense: "11", displacement: "", actionDice: "3",
     });
+  });
+
+  it("round-trips catalog ids and legacy manual training ability names", () => {
+    expect(mapTrainingAbilities([
+      { track: "artista", name: "chamativo" },
+      { track: "Trilha anterior", name: "Habilidade personalizada" },
+    ])).toEqual([
+      { track: "artista", name: "chamativo" },
+      { track: "Trilha anterior", name: "Habilidade personalizada" },
+    ]);
   });
 });

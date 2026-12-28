@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ATTRIBUTE_CATALOG, DEFENSE_AND_MOVEMENT_BY_AGILITY, DIE_CATALOG, ETHNICITY_CATALOG, ETHNIC_TALENT_CATALOG, findCatalogEntryByIdOrName, learningSkillCatalog, LEARNING_DICE_BY_MIND, ORIGIN_CATALOG, PROFILE_CATALOG, REALM_CATALOG, SKILL_CATALOG, TALENT_CATALOG, TRAINING_CATALOG } from "@/data/rpg-catalogs";
+import { ATTRIBUTE_CATALOG, DEFENSE_AND_MOVEMENT_BY_AGILITY, DIE_CATALOG, ETHNICITY_CATALOG, ETHNIC_TALENT_CATALOG, findCatalogEntryByIdOrName, learningSkillCatalog, LEARNING_DICE_BY_MIND, ORIGIN_CATALOG, PROFILE_CATALOG, REALM_CATALOG, SKILL_CATALOG, TALENT_CATALOG, TRAINING_ABILITY_CATALOG, TRAINING_CATALOG } from "@/data/rpg-catalogs";
 import {
   archiveMasterCharacter,
   deleteMasterCharacter,
@@ -42,12 +42,31 @@ const skillOptions: CatalogOption[] = SKILL_CATALOG.map((entry) => ({
 }));
 const talentOptions: CatalogOption[] = TALENT_CATALOG.map((entry) => ({ value: entry.name, label: entry.name, description: entry.description }));
 const ethnicSkillOption = (id: string): CatalogOption | undefined => skillOptions.find((option) => option.value === id);
-const trackOptions: CatalogOption[] = TRAINING_CATALOG.map((entry) => ({ value: entry.track, label: entry.track }));
-const trainingAbilityOptions: CatalogOption[] = TRAINING_CATALOG.flatMap((entry) => entry.abilities.map((ability) => ({
-  value: ability.name,
-  label: `${entry.track} · ${ability.name}`,
-  description: ability.description,
-})));
+const trackOptions: CatalogOption[] = TRAINING_CATALOG.map((entry) => ({
+  value: entry.id,
+  label: entry.track,
+  aliases: [entry.track],
+  description: entry.description,
+}));
+const trainingAbilityOptions: CatalogOption[] = TRAINING_ABILITY_CATALOG.map((ability) => {
+  const track = TRAINING_CATALOG.find((entry) => entry.id === ability.trackId);
+  return {
+    value: ability.id,
+    label: ability.name,
+    aliases: [ability.name],
+    group: track?.track,
+    trackId: ability.trackId,
+    level: ability.level,
+    cost: ability.cost,
+    type: ability.type,
+    description: [
+      ability.description,
+      ability.effects?.length ? `Efeitos documentados: ${ability.effects.join("; ")}` : "",
+      ability.requirements?.length ? `Requisitos documentados: ${ability.requirements.join("; ")}` : "",
+      ability.conditions?.length ? `Condições documentadas: ${ability.conditions.join("; ")}` : "",
+    ].filter(Boolean).join("\n\n"),
+  };
+});
 
 type CharacterEditorProps = {
   initial: CharacterEditorValue;
@@ -453,7 +472,7 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
               {form.mechanics.legacyAbilities ? <FormField id="legacy-abilities" label="Habilidades anteriores" value={form.mechanics.legacyAbilities} multiline readOnly /> : null}
             </details>
           ) : null}
-          {TRAINING_CATALOG.length === 0 ? <p className="text-xs text-[var(--muted)]">Nomes e descrições de trilhas/habilidades não constam no documento disponível; registros são manuais e valores anteriores permanecem preservados.</p> : null}
+          <p className="text-xs text-[var(--muted)]">Catálogo: {TRAINING_CATALOG.length} trilhas e {TRAINING_ABILITY_CATALOG.length} habilidades documentadas. Requisitos e condições são apenas informativos.</p>
         </div>
       </SectionCard>
 

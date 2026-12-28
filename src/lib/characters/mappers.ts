@@ -1,4 +1,4 @@
-import type { CharacterEditorValue } from "@/types/characters";
+import type { CharacterEditorValue, ManualTrainingAbility } from "@/types/characters";
 
 function record(value: unknown): Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
@@ -36,4 +36,13 @@ export function mapCharacterDerived(value: unknown): CharacterEditorValue["mecha
     displacement: text(data.displacement),
     actionDice: text(data.actionDice ?? data.action_dice),
   };
+}
+
+export function mapTrainingAbilities(value: unknown): ManualTrainingAbility[] {
+  return Array.isArray(value)
+    ? value.filter((entry) => typeof entry === "object" && entry !== null && !Array.isArray(entry)).map((entry) => {
+      const item = entry as Record<string, unknown>;
+      return { track: text(item.track), name: text(item.name) };
+    })
+    : [];
 }

@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import type { UserRole } from "@/lib/auth/profile";
 import { emptyCharacterEditorValue, type CharacterEditorValue, type CharacterProfileOption, type CharacterType } from "@/types/characters";
-import { mapCharacterDerived, mapCharacterResources } from "@/lib/characters/mappers";
+import { mapCharacterDerived, mapCharacterResources, mapTrainingAbilities } from "@/lib/characters/mappers";
 
 function text(value: unknown) {
   if (typeof value === "string") return value;
@@ -24,15 +24,6 @@ function skillEntries(value: unknown) {
     ? value.filter((entry) => typeof entry === "object" && entry !== null).map((entry) => {
       const item = entry as Record<string, unknown>;
       return { name: text(item.name), die: text(item.die) };
-    })
-    : [];
-}
-
-function trainingEntries(value: unknown) {
-  return Array.isArray(value)
-    ? value.filter((entry) => typeof entry === "object" && entry !== null).map((entry) => {
-      const item = entry as Record<string, unknown>;
-      return { track: text(item.track), name: text(item.name) };
     })
     : [];
 }
@@ -69,7 +60,7 @@ function mapMechanics(value: unknown): CharacterEditorValue["mechanics"] {
     profileAbility: text(data.profileAbility),
     legacyTrainingTracks: text(data.trainingTracks),
     trainingTrackSelections: stringArray(data.trainingTrackSelections),
-    trainingAbilities: trainingEntries(data.trainingAbilities),
+    trainingAbilities: mapTrainingAbilities(data.trainingAbilities),
     talentSelections: stringArray(data.talentSelections),
     legacyTalents: text(data.talents),
     legacyAbilities: text(data.abilities),

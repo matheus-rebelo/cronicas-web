@@ -1,6 +1,16 @@
 import { FormField } from "@/components/ficha/form-field";
 
-export type CatalogOption = { value: string; label: string; description?: string; aliases?: readonly string[]; group?: string };
+export type CatalogOption = {
+  value: string;
+  label: string;
+  description?: string;
+  aliases?: readonly string[];
+  group?: string;
+  trackId?: string;
+  level?: number;
+  cost?: string;
+  type?: string;
+};
 
 export function CatalogSelectField({
   id,

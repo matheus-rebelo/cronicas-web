@@ -45,7 +45,10 @@ describe.skipIf(!explicitlyEnabled)("character persistence and RLS (dedicated Su
           character_type: characterType,
           status: "rascunho",
           player_id: linkedPlayerId,
-          mechanical_data: { attributes: { fisico: "manual" } },
+          mechanical_data: {
+            attributes: { fisico: "manual" },
+            trainingAbilities: [{ track: "artista", name: "chamativo" }, { track: "lutador", name: "combo-de-golpes" }],
+          },
         },
         p_player_data: { appearance: "initial test", pv: "manual", pv_max: "manual max" },
         p_items: [],
@@ -74,10 +77,14 @@ describe.skipIf(!explicitlyEnabled)("character persistence and RLS (dedicated Su
   });
 
   it("persists a master-created PJ and its related manual values", async () => {
-    const { data, error } = await master.from("characters").select("id, name, player_id").eq("id", pjId).single();
+    const { data, error } = await master.from("characters").select("id, name, player_id, mechanical_data").eq("id", pjId).single();
     expect(error).toBeNull();
     expect(data?.id).toBe(pjId);
     expect(data?.player_id).toBe(playerId);
+    expect(data?.mechanical_data.trainingAbilities).toEqual([
+      { track: "artista", name: "chamativo" },
+      { track: "lutador", name: "combo-de-golpes" },
+    ]);
 
     const details = await master.from("character_player_data").select("appearance, pv_current, pv_max").eq("character_id", pjId).single();
     expect(details.data?.appearance).toBe("initial test");

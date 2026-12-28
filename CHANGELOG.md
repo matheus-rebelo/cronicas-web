@@ -19,4 +19,5 @@ Alterações relevantes do projeto serão registradas aqui. Formato e política 
 - Corrigida em migration incremental a qualificação da coluna `storage.objects.name` nas duas expressões da policy de retratos; adicionada regressão estática da migration.
 - Incremento 03.2: persistência de características secundárias compatível com `snake_case`, proteção dos valores máximos de PV/PE/PM contra edição por jogador, organização da ficha e referências de economia sem cálculos automáticos.
 - Incremento 03.3: catálogos documentados de perícias, origens, perfis e etnias/talentos étnicos, busca de perícias, descrições consultáveis e compatibilidade com nomes legados; reino de formação permanece manual por ausência de lista oficial completa.
+- Incremento 03.4: catálogo de sete trilhas e 14 habilidades de treinamento de nível 1, pesquisa e filtros informativos, seleção manual compacta, consulta de descrições/requisitos e persistência por identificadores estáveis sem alteração do schema.
 - Registrado em `docs/regras-do-rpg.md` o guia de criação de personagem fornecido pelo responsável, sem alterar a abordagem manual do aplicativo.

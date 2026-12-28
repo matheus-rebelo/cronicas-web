@@ -13,6 +13,7 @@ import {
   REALM_CATALOG,
   SKILL_CATALOG,
   TALENT_CATALOG,
+  TRAINING_ABILITY_CATALOG,
   TRAINING_CATALOG,
 } from "./rpg-catalogs";
 
@@ -85,11 +86,34 @@ describe("documented character creation catalogs", () => {
     expect(findCatalogEntryByIdOrName(SKILL_CATALOG, "Atletismo")?.id).toBe("atletismo");
   });
 
+  it("keeps training tracks and abilities uniquely identified and cross-referenced", () => {
+    expect(TRAINING_CATALOG).toHaveLength(7);
+    expect(TRAINING_ABILITY_CATALOG).toHaveLength(14);
+    expect(TRAINING_CATALOG.find((track) => track.track === "Artista")?.id).toBe("artista");
+    expect(findCatalogEntryByIdOrName(TRAINING_ABILITY_CATALOG, "Chamativo")?.id).toBe("chamativo");
+    expect(new Set(TRAINING_CATALOG.map((track) => track.id)).size).toBe(TRAINING_CATALOG.length);
+    expect(new Set(TRAINING_ABILITY_CATALOG.map((ability) => ability.id)).size).toBe(TRAINING_ABILITY_CATALOG.length);
+    expect(TRAINING_CATALOG.every((track) => track.description.trim().length > 0)).toBe(true);
+    for (const track of TRAINING_CATALOG) {
+      expect(track.abilityIds).toHaveLength(2);
+      for (const abilityId of track.abilityIds) {
+        expect(TRAINING_ABILITY_CATALOG.some((ability) => ability.id === abilityId && ability.trackId === track.id)).toBe(true);
+      }
+    }
+    for (const ability of TRAINING_ABILITY_CATALOG) {
+      expect(TRAINING_CATALOG.some((track) => track.id === ability.trackId && track.abilityIds.includes(ability.id))).toBe(true);
+      expect(ability.level).toBe(1);
+      expect(ability.description.trim().length).toBeGreaterThan(0);
+      expect(ability.effects?.length).toBeGreaterThan(0);
+    }
+    expect(TRAINING_ABILITY_CATALOG.filter((ability) => ability.trackId === "artista").map((ability) => ability.name)).toEqual(["Chamativo", "Último Ato"]);
+    expect(TRAINING_ABILITY_CATALOG.filter((ability) => ability.type === "passiva")).toHaveLength(6);
+  });
+
   it("retains the documented dice and leaves unavailable or out-of-scope catalogs empty", () => {
     expect(DIE_CATALOG.map((die) => die.value)).toEqual(["d4", "d6", "d8", "d10", "d12"]);
     expect(INITIAL_ATTRIBUTE_DICE).toEqual(["d4", "d6", "d8", "d10"]);
     expect(REALM_CATALOG).toEqual([]);
     expect(TALENT_CATALOG).toEqual([]);
-    expect(TRAINING_CATALOG).toEqual([]);
   });
 });

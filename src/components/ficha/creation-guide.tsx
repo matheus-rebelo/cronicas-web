@@ -11,6 +11,8 @@ import {
   PROFILE_CATALOG,
   REALM_CATALOG,
   SKILL_CATALOG,
+  TRAINING_ABILITY_CATALOG,
+  TRAINING_CATALOG,
 } from "@/data/rpg-catalogs";
 
 export function CreationGuide({ onClose }: { onClose: () => void }) {
@@ -80,7 +82,11 @@ export function CreationGuide({ onClose }: { onClose: () => void }) {
           <div className="mt-2 space-y-1">{PROFILE_CATALOG.map((profile) => <details key={profile.id}><summary className="cursor-pointer text-xs">{profile.name} · descrição e habilidade</summary><p className="mt-1 text-xs">{profile.description} Habilidade — {profile.ability}: {profile.abilityDescription}</p></details>)}</div>
         </section>
 
-        <section><h3 className="font-semibold">7. Treinamento</h3><p>Escolha três habilidades entre as trilhas. Podem pertencer a trilhas diferentes e são independentes da habilidade de perfil. A lista de trilhas/habilidades ainda não está transcrita.</p></section>
+        <section>
+          <h3 className="font-semibold">7. Treinamento</h3>
+          <p>A orientação documentada para personagens de nível 1 é escolher três habilidades. Elas podem vir de trilhas diferentes e são independentes da habilidade de perfil. A ficha permite escolhas adicionais e mantém requisitos como consulta, sem bloqueios automáticos.</p>
+          <div className="mt-2 space-y-1">{TRAINING_CATALOG.map((track) => <details key={track.id}><summary className="cursor-pointer text-xs">{track.track} · {track.abilityIds.length} habilidades</summary><p className="mt-1 text-xs">{track.description}</p><ul className="mt-1 list-inside list-disc text-xs">{track.abilityIds.map((abilityId) => TRAINING_ABILITY_CATALOG.find((ability) => ability.id === abilityId)).filter((ability) => ability !== undefined).map((ability) => <li key={ability.id}>{ability.name} — Nível {ability.level}{ability.cost ? ` · ${ability.cost}` : ability.type === "passiva" ? " · Passiva" : ""}</li>)}</ul></details>)}</div>
+        </section>
         <section><h3 className="font-semibold">8. Crenças e princípios</h3><p>Registre crenças religiosas, valores e princípios que orientam as decisões do personagem.</p></section>
 
         <section>

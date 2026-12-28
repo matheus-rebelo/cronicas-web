@@ -17,4 +17,5 @@ Alterações relevantes do projeto serão registradas aqui. Formato e política 
 - Incremento 03.1: seletores SVG de dados, referências tipadas extraídas do guia, painel de criação, divisão de perícias/habilidades com preservação de registros anteriores, métricas tipográficas e retratos em Storage privado.
 - Diagnóstico de retratos: pré-verificação de sessão/vínculo, confirmação da assinatura real do arquivo, feedback seguro e logs técnicos apenas em desenvolvimento.
 - Corrigida em migration incremental a qualificação da coluna `storage.objects.name` nas duas expressões da policy de retratos; adicionada regressão estática da migration.
+- Incremento 03.2: persistência de características secundárias compatível com `snake_case`, proteção dos valores máximos de PV/PE/PM contra edição por jogador, organização da ficha e referências de economia sem cálculos automáticos.
 - Registrado em `docs/regras-do-rpg.md` o guia de criação de personagem fornecido pelo responsável, sem alterar a abordagem manual do aplicativo.

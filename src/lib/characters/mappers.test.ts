@@ -1,0 +1,20 @@
+import { describe, expect, it } from "vitest";
+import { mapCharacterDerived, mapCharacterResources } from "./mappers";
+
+describe("character persistence mappings", () => {
+  it("loads zero-valued current and maximum resources without turning them into empty fields", () => {
+    expect(mapCharacterResources({
+      pv_current: "0", pv_max: "0", pe_current: "0", pe_max: "0", pm_current: "0", pm_max: "0",
+      copper: "0", silver: "0", gold: "0",
+    })).toMatchObject({ pv: "0", pvMax: "0", pe: "0", peMax: "0", pm: "0", pmMax: "0", copper: "0", silver: "0", gold: "0" });
+  });
+
+  it("loads stored snake_case secondary values and keeps compatibility with camelCase data", () => {
+    expect(mapCharacterDerived({ natural_defense: "0", displacement: "0", action_dice: "0" })).toEqual({
+      naturalDefense: "0", displacement: "0", actionDice: "0",
+    });
+    expect(mapCharacterDerived({ naturalDefense: "11", actionDice: "3" })).toEqual({
+      naturalDefense: "11", displacement: "", actionDice: "3",
+    });
+  });
+});

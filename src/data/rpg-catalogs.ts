@@ -34,6 +34,7 @@ export const PROFILE_CATALOG = [
 
 export type EthnicityCatalogEntry = { name: string; description?: string; talent?: string };
 export type OriginCatalogEntry = { name: string; description?: string; skillOptions: readonly string[] };
+export type RealmCatalogEntry = { name: string; description?: string };
 export type SkillCatalogEntry = { name: string; attribute?: AttributeKey; specialty?: boolean };
 export type TalentCatalogEntry = { name: string; description?: string };
 export type TrainingCatalogEntry = { track: string; abilities: readonly { name: string; description?: string }[] };
@@ -42,6 +43,7 @@ export type TrainingCatalogEntry = { track: string; abilities: readonly { name: 
 // catalogs empty rather than fabricating RPG content; manual entry remains available.
 export const ETHNICITY_CATALOG: readonly EthnicityCatalogEntry[] = [];
 export const ORIGIN_CATALOG: readonly OriginCatalogEntry[] = [];
+export const REALM_CATALOG: readonly RealmCatalogEntry[] = [];
 export const SKILL_CATALOG: readonly SkillCatalogEntry[] = [];
 export const TALENT_CATALOG: readonly TalentCatalogEntry[] = [];
 export const TRAINING_CATALOG: readonly TrainingCatalogEntry[] = [];

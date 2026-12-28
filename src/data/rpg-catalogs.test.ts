@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ATTRIBUTE_CATALOG, DIE_CATALOG, INITIAL_ATTRIBUTE_DICE, LEARNING_DICE_BY_MIND, ORIGIN_CATALOG, PROFILE_CATALOG, SKILL_CATALOG, TRAINING_CATALOG } from "./rpg-catalogs";
+import { ATTRIBUTE_CATALOG, DIE_CATALOG, ETHNICITY_CATALOG, INITIAL_ATTRIBUTE_DICE, LEARNING_DICE_BY_MIND, ORIGIN_CATALOG, PROFILE_CATALOG, REALM_CATALOG, SKILL_CATALOG, TALENT_CATALOG, TRAINING_CATALOG } from "./rpg-catalogs";
 
 describe("documented RPG reference data", () => {
   it("includes only documented dice, attributes, and initial profile references", () => {
@@ -17,7 +17,10 @@ describe("documented RPG reference data", () => {
 
   it("keeps incomplete official catalogs empty instead of fabricating entries", () => {
     expect(ORIGIN_CATALOG).toEqual([]);
+    expect(ETHNICITY_CATALOG).toEqual([]);
+    expect(REALM_CATALOG).toEqual([]);
     expect(SKILL_CATALOG).toEqual([]);
+    expect(TALENT_CATALOG).toEqual([]);
     expect(TRAINING_CATALOG).toEqual([]);
     expect(LEARNING_DICE_BY_MIND.d4).toEqual(["d8", "d8", "d6", "d6"]);
   });

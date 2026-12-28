@@ -1,0 +1,39 @@
+import type { CharacterEditorValue } from "@/types/characters";
+
+function record(value: unknown): Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : {};
+}
+
+function text(value: unknown): string {
+  if (typeof value === "string") return value;
+  if (typeof value === "number") return String(value);
+  return "";
+}
+
+export function mapCharacterResources(value: unknown): CharacterEditorValue["playerData"]["resources"] {
+  const data = record(value);
+  return {
+    pv: text(data.pv_current),
+    pvMax: text(data.pv_max),
+    pe: text(data.pe_current),
+    peMax: text(data.pe_max),
+    pm: text(data.pm_current),
+    pmMax: text(data.pm_max),
+    moral: text(data.moral_current),
+    copper: text(data.copper),
+    silver: text(data.silver),
+    gold: text(data.gold),
+    modifiers: text(data.modifiers),
+  };
+}
+
+export function mapCharacterDerived(value: unknown): CharacterEditorValue["mechanics"]["derived"] {
+  const data = record(value);
+  return {
+    naturalDefense: text(data.naturalDefense ?? data.natural_defense),
+    displacement: text(data.displacement),
+    actionDice: text(data.actionDice ?? data.action_dice),
+  };
+}

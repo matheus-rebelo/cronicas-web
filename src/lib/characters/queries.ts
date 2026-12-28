@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import type { UserRole } from "@/lib/auth/profile";
 import { emptyCharacterEditorValue, type CharacterEditorValue, type CharacterProfileOption, type CharacterType } from "@/types/characters";
+import { mapCharacterDerived, mapCharacterResources } from "@/lib/characters/mappers";
 
 function text(value: unknown) {
   if (typeof value === "string") return value;
@@ -73,28 +74,7 @@ function mapMechanics(value: unknown): CharacterEditorValue["mechanics"] {
     legacyTalents: text(data.talents),
     legacyAbilities: text(data.abilities),
     level: text(data.level),
-    derived: {
-      naturalDefense: text(derived.naturalDefense),
-      displacement: text(derived.displacement),
-      actionDice: text(derived.actionDice),
-    },
-  };
-}
-
-function mapResources(value: unknown): CharacterEditorValue["playerData"]["resources"] {
-  const data = record(value);
-  return {
-    pv: text(data.pv_current),
-    pvMax: text(data.pv_max),
-    pe: text(data.pe_current),
-    peMax: text(data.pe_max),
-    pm: text(data.pm_current),
-    pmMax: text(data.pm_max),
-    moral: text(data.moral_current),
-    copper: text(data.copper),
-    silver: text(data.silver),
-    gold: text(data.gold),
-    modifiers: text(data.modifiers),
+    derived: mapCharacterDerived(derived),
   };
 }
 
@@ -172,7 +152,7 @@ export async function getCharacterEditorData(
         principles: playerData?.principles ?? "",
         realmOrigin: playerData?.realm_origin ?? "",
         personalNotes: playerData?.personal_notes ?? "",
-        resources: mapResources(playerData),
+        resources: mapCharacterResources(playerData),
       },
       portraitPath: playerData?.portrait_path ?? null,
       portraitUrl: null,

@@ -49,7 +49,7 @@ Estrutura atual em `src/`: rotas App Router para áreas do mestre/jogador e fich
 
 ## 3. Modelo de dados
 
-O schema inicial de fichas está versionado em `supabase/migrations/20261227160000_characters_and_sheet_data.sql`; retratos e correção da política RLS estão nas migrations `20261227170000_character_portraits.sql` e `20261227180000_fix_character_portraits_rls.sql`. Confirme/aplique-as em ordem no projeto Supabase. `profiles` e autenticação são tratados pela migration anterior.
+O schema inicial de fichas está versionado em `supabase/migrations/20261227160000_characters_and_sheet_data.sql`; retratos, correção da policy Storage e proteção dos máximos de recursos estão nas migrations incrementais `20261227170000_character_portraits.sql`, `20261227180000_fix_character_portraits_rls.sql` e `20261227190000_protect_character_resource_maxima.sql`. Confirme/aplique-as em ordem no projeto Supabase. `profiles` e autenticação são tratados pela migration anterior.
 
 | Entidade | Conteúdo e razão de existir |
 |---|---|
@@ -103,7 +103,7 @@ As políticas verificam o vínculo no banco, não confiam em um `character_id` d
 
 ## 5. Armazenamento de imagens
 
-Retratos usam o bucket privado `character-portraits`; são aceitos JPEG, PNG e WebP até 5 MB. `character_player_data.portrait_path` só aceita a chave `<character_id>/portrait`, sem guardar URL pública. Storage RLS permite acesso ao mestre e ao jogador vinculado ao PJ. A aplicação substitui no mesmo objeto; ao remover/excluir, remove o objeto antes de limpar/excluir a referência, preservando o arquivo se a remoção Storage falhar. A migration 03.1 cria/configura bucket e políticas; ela ainda precisa ser aplicada.
+Retratos usam o bucket privado `character-portraits`; são aceitos JPEG, PNG e WebP até 5 MB. `character_player_data.portrait_path` só aceita a chave `<character_id>/portrait`, sem guardar URL pública. Storage RLS permite acesso ao mestre e ao jogador vinculado ao PJ. A aplicação substitui no mesmo objeto; ao remover/excluir, remove o objeto antes de limpar/excluir a referência, preservando o arquivo se a remoção Storage falhar. As migrations 03.1 corrigem a policy e mantêm a autorização do bucket.
 
 ## 6. Estratégia de validação
 
@@ -126,7 +126,7 @@ Vercel é o destino previsto. Desenvolvimento, preview e produção devem manter
 
 - **DP-07:** backup e restauração antes de produção.
 - **DP-09:** ambiente/condições para medir RNF-03.
-- Aplicar/revisar migrations 03 e 03.1 no projeto Supabase.
+- Aplicar/revisar migrations 03, 03.1 e 03.2 no projeto Supabase.
 - Revisar/aplicar a migration de fichas após conferir o schema e policies no projeto Supabase.
 - **DP-22:** definir ambientes e configuração da Vercel/Supabase.
 - DP-17 está atendida pelo salvamento manual em uma RPC transacional; não há autosave. DP-21 (versões/pacotes) está definida no `package.json`.

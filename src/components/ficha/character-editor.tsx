@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ATTRIBUTE_CATALOG, DEFENSE_AND_MOVEMENT_BY_AGILITY, DIE_CATALOG, ETHNICITY_CATALOG, LEARNING_DICE_BY_MIND, ORIGIN_CATALOG, PROFILE_CATALOG, SKILL_CATALOG, TALENT_CATALOG, TRAINING_CATALOG } from "@/data/rpg-catalogs";
+import { ATTRIBUTE_CATALOG, DEFENSE_AND_MOVEMENT_BY_AGILITY, DIE_CATALOG, ETHNICITY_CATALOG, LEARNING_DICE_BY_MIND, ORIGIN_CATALOG, PROFILE_CATALOG, REALM_CATALOG, SKILL_CATALOG, TALENT_CATALOG, TRAINING_CATALOG } from "@/data/rpg-catalogs";
 import {
   archiveMasterCharacter,
   deleteMasterCharacter,
@@ -28,10 +28,11 @@ const profileOptions: CatalogOption[] = PROFILE_CATALOG.map((profile) => ({ valu
 const profileAbilityOptions: CatalogOption[] = PROFILE_CATALOG.map((profile) => ({ value: profile.ability, label: profile.ability }));
 const ethnicityOptions: CatalogOption[] = ETHNICITY_CATALOG.map((entry) => ({ value: entry.name, label: entry.name, description: entry.description }));
 const originOptions: CatalogOption[] = ORIGIN_CATALOG.map((entry) => ({ value: entry.name, label: entry.name, description: entry.description }));
+const realmOptions: CatalogOption[] = REALM_CATALOG.map((entry) => ({ value: entry.name, label: entry.name, description: entry.description }));
 const skillOptions: CatalogOption[] = SKILL_CATALOG.map((entry) => ({
   value: entry.name,
   label: entry.attribute ? `${attributeLabels[entry.attribute]} · ${entry.name}` : entry.name,
-  description: entry.specialty ? "Esta perícia exige especialidade no nome, conforme as regras." : undefined,
+  description: entry.specialty ? "Registre a área de atuação no próprio nome, por exemplo: Ofício (Ferraria)." : undefined,
 }));
 const talentOptions: CatalogOption[] = TALENT_CATALOG.map((entry) => ({ value: entry.name, label: entry.name, description: entry.description }));
 const trackOptions: CatalogOption[] = TRAINING_CATALOG.map((entry) => ({ value: entry.track, label: entry.track }));
@@ -382,12 +383,11 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
             guidance="Use para perícias adquiridas por talentos, habilidades ou outros meios. Ofício e Artes podem incluir especialidade no próprio nome, como Ofício (Ferraria)."
           />
 
-          {form.mechanics.legacySkills || form.mechanics.legacySpecializations ? (
+          {form.mechanics.legacySkills ? (
             <details className="rounded-md border border-[var(--border)] px-3 py-2">
               <summary className="cursor-pointer text-xs text-[var(--muted)]">Registros anteriores preservados</summary>
-              <p className="mt-2 text-xs text-[var(--muted)]">Nenhum dado foi apagado. Registros antigos não indicam se são de origem ou aprendizado e não foram reclassificados. Registre manualmente especialidades no nome da perícia quando apropriado.</p>
+              <p className="mt-2 text-xs text-[var(--muted)]">Nenhum dado foi apagado. Registros antigos não indicam se são de origem ou aprendizado e não foram reclassificados.</p>
               {form.mechanics.legacySkills ? <FormField id="legacy-skills" label="Perícias anteriores" value={form.mechanics.legacySkills} multiline readOnly /> : null}
-              {form.mechanics.legacySpecializations ? <FormField id="legacy-specializations" label="Especializações anteriores" value={form.mechanics.legacySpecializations} multiline readOnly /> : null}
             </details>
           ) : null}
         </div>
@@ -409,7 +409,6 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
 
       <SectionCard title="Talentos">
         <div className="space-y-4">
-          <CatalogSelectField id="ethnic-talent-reference" label="Talento étnico" value={form.mechanics.ethnicTalent} options={talentOptions} readOnly={!isMaster} onChange={(value) => setMechanicsText("ethnicTalent", value)} />
           <CatalogEntryList id="talent" label="Talentos registrados" values={form.mechanics.talentSelections} options={talentOptions} readOnly={!isMaster} onChange={isMaster ? (values) => setMechanicsStrings("talentSelections", values) : undefined} />
           {form.mechanics.legacyTalents ? (
             <details className="rounded-md border border-[var(--border)] px-3 py-2">
@@ -423,8 +422,7 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
 
       <SectionCard title="Trilhas e habilidades de treinamento">
         <div className="space-y-4">
-          <CatalogEntryList id="training-track" label="Trilhas selecionadas" values={form.mechanics.trainingTrackSelections} options={trackOptions} readOnly={!isMaster} onChange={isMaster ? (values) => setMechanicsStrings("trainingTrackSelections", values) : undefined} />
-          <p className="text-xs text-[var(--muted)]">Para nível 1, o guia orienta três habilidades. A escolha é manual; não há concessão automática ou validação de desbloqueio.</p>
+          <p className="text-xs text-[var(--muted)]">Nível atual: {form.mechanics.level || "não informado"}. Para nível 1, o guia orienta escolher três habilidades. A escolha é manual; não há concessão automática ou validação de desbloqueio.</p>
           <TrainingAbilityEditor entries={form.mechanics.trainingAbilities} trackOptions={trackOptions} abilityOptions={trainingAbilityOptions} readOnly={!isMaster} initialSlots={3} onChange={isMaster ? setTrainingAbilities : undefined} />
           {form.mechanics.legacyTrainingTracks || form.mechanics.legacyAbilities ? (
             <details className="rounded-md border border-[var(--border)] px-3 py-2">
@@ -455,16 +453,20 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
           {([
             ["appearance", "Aparência"], ["history", "Histórico"], ["personality", "Personalidade"],
             ["motivations", "Motivações"], ["objectives", "Objetivos"], ["beliefs", "Crenças"],
-            ["principles", "Princípios éticos"], ["realmOrigin", "Reino / procedência"],
+            ["principles", "Princípios éticos"],
             ["personalNotes", "Anotações pessoais"],
           ] as const).map(([key, label]) => (
             <FormField key={key} id={`narrative-${key}`} label={label} value={form.playerData[key]} multiline onChange={(value) => setPlayerData(key, value)} />
           ))}
+          <div className="sm:col-span-2">
+            <CatalogSelectField id="realm-origin" label="Reino de formação / procedência" value={form.playerData.realmOrigin} options={realmOptions} onChange={(value) => setPlayerData("realmOrigin", value)} helpText="O catálogo oficial de reinos de formação ainda não foi fornecido; texto manual continua disponível." />
+          </div>
         </div>
       </SectionCard>
 
       <SectionCard title="Recursos, moedas e modificadores">
         <p className="mb-4 text-xs text-[var(--muted)]">Valores digitados manualmente. Não há conversão, limite ou efeito automático.</p>
+        <p className="mb-4 text-xs text-[var(--muted)]">Referências: 1 PO = 10 PP = 100 PC; orçamento inicial de equipamentos: 40 PO; dinheiro inicial: 5 PO. Nenhum valor é concedido ou convertido automaticamente.</p>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {([
             ["pv", "PV atual"], ["pvMax", "PV máximo (manual)"],
@@ -472,7 +474,7 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
             ["pm", "PM atual"], ["pmMax", "PM máximo (manual)"], ["moral", "Moral"],
             ["copper", "Moedas de cobre"], ["silver", "Moedas de prata"], ["gold", "Moedas de ouro"],
           ] as const).map(([key, label]) => (
-            <FormField key={key} id={`resource-${key}`} label={label} value={form.playerData.resources[key]} inputMode="decimal" onChange={(value) => setPlayerData(key, value)} />
+            <FormField key={key} id={`resource-${key}`} label={label} value={form.playerData.resources[key]} inputMode="decimal" readOnly={!isMaster && ["pvMax", "peMax", "pmMax"].includes(key)} onChange={(value) => setPlayerData(key, value)} />
           ))}
           <div className="sm:col-span-2 lg:col-span-4">
             <FormField id="resource-modifiers" label="Modificadores / observações" value={form.playerData.resources.modifiers} multiline onChange={(value) => setPlayerData("modifiers", value)} />

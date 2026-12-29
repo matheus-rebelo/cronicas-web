@@ -111,7 +111,7 @@ O salvamento do jogador passa por uma Server Action SSR que confirma papel, vín
 
 ## 5. Armazenamento de imagens
 
-Retratos usam o bucket privado `character-portraits`; são aceitos JPEG, PNG e WebP até 5 MB. `character_player_data.portrait_path` só aceita a chave `<character_id>/portrait`, sem guardar URL pública. Storage RLS permite acesso ao mestre e ao jogador vinculado ao PJ. A aplicação substitui no mesmo objeto; ao remover/excluir, remove o objeto antes de limpar/excluir a referência, preservando o arquivo se a remoção Storage falhar. As migrations 03.1 corrigem a policy e mantêm a autorização do bucket.
+Retratos usam o bucket privado `character-portraits`, limitado a 5 MB e JPEG/PNG/WebP. A entrada pode vir de seleção local, Drag and Drop de arquivos/outra aba, imagem colada com Ctrl+V/Cmd+V ou URL direta HTTP/HTTPS. Todas passam por `processPortraitImage` no navegador; não há proxy. URLs externas dependem de CORS, usam `fetch` sem credenciais, têm tamanho limitado durante leitura e validam protocolo, MIME e assinatura. O navegador aceita seleção até 20 MB, decodifica sem ampliar imagens pequenas, limita proporcionalmente o maior lado a 2048 px e preserva transparência. Converte preferencialmente para WebP com qualidade inicial 90%, reduzindo qualidade/dimensões se necessário para caber no bucket. O original nunca vai ao servidor: o arquivo processado segue diretamente ao Storage; Server Actions recebem apenas id/path. Assim o limite padrão de 1 MB do corpo de Server Actions e limites de request da Vercel não se aplicam à imagem. A migration do bucket permanece 5 MB e não foi alterada. `character_player_data.portrait_path` só aceita a chave `<character_id>/portrait`, sem guardar URL pública. Storage RLS permite acesso ao mestre e ao jogador vinculado ao PJ. Ao remover/excluir, a aplicação mantém o fluxo existente de autorização e limpeza.
 
 ## 6. Estratégia de validação
 
@@ -119,7 +119,7 @@ Validar somente integridade, segurança e autorização:
 
 - tipos/estrutura esperados, presença de identificadores e integridade referencial;
 - autenticação, papel, vínculo e autorização de cada operação no banco;
-- formato, limite de 5 MB e autorização de upload (regras do bucket e validação na interface);
+- assinatura JPEG/PNG/WebP, seleção até 20 MB, processamento/compactação cliente até 5 MB e autorização do upload pelo bucket/RLS;
 - gravação confirmada antes de apresentar estado como salvo.
 
 Não validar compatibilidade entre etnia, origem, perfil, perícias, talentos ou habilidades. Não conceder conteúdos automaticamente, calcular derivados, aplicar limites mecânicos, progressão, combate ou efeitos de condição. Valores de ficha e recursos são dados manuais; dados JSONB podem receber validação estrutural sem validação mecânica.

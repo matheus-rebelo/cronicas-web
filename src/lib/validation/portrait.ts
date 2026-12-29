@@ -1,4 +1,6 @@
 export const PORTRAIT_MAX_SIZE_BYTES = 5 * 1024 * 1024;
+export const PORTRAIT_INPUT_MAX_SIZE_BYTES = 20 * 1024 * 1024;
+export const PORTRAIT_MAX_DIMENSION = 2048;
 export const PORTRAIT_ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 
 export function detectPortraitMime(bytes: Uint8Array): string | null {

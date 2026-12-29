@@ -64,10 +64,27 @@ const nonFixtureCount = queryTestDatabase("select count(*)::text from public.cha
 if (nonFixtureCount.length !== 1 || nonFixtureCount[0] !== "0") throw new Error("Cleanup stopped because non-integration characters exist in the test project.");
 const fixtureIds = queryTestDatabase("select id::text from public.characters where name like 'integration-%' order by id;");
 
-if (fixtureIds.length > 0) {
-  const objectPaths = fixtureIds.map((id) => `${id}/portrait`);
+async function listAllStorageObjects(prefix = "") {
+  const paths = [];
+  for (let offset = 0; ; offset += 100) {
+    const result = await admin.storage.from("character-portraits").list(prefix, { limit: 100, offset });
+    if (result.error) throw new Error("Unable to inspect isolated test Storage objects for cleanup.");
+    for (const item of result.data ?? []) {
+      const path = prefix ? `${prefix}/${item.name}` : item.name;
+      if (item.id == null) paths.push(...await listAllStorageObjects(path));
+      else paths.push(path);
+    }
+    if ((result.data ?? []).length < 100) break;
+  }
+  return paths;
+}
+
+const objectPaths = await listAllStorageObjects();
+if (objectPaths.length > 0) {
   const removedObjects = await admin.storage.from("character-portraits").remove(objectPaths);
   if (removedObjects.error) throw new Error("Unable to remove isolated test portraits; Auth users were preserved.");
+}
+if (fixtureIds.length > 0) {
   queryTestDatabase("delete from public.characters where name like 'integration-%';");
 }
 
@@ -76,4 +93,4 @@ for (const user of testUsers) {
   if (removed.error) throw new Error("Unable to remove a configured fictitious Auth account.");
 }
 
-console.log(`Removed ${fixtureIds.length} integration characters and ${testUsers.length} configured fictitious Auth accounts from the isolated test project.`);
+console.log(`Removed ${fixtureIds.length} integration characters, ${objectPaths.length} private test objects, and ${testUsers.length} configured fictitious Auth accounts from the isolated test project.`);

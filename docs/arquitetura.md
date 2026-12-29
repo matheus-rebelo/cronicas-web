@@ -147,7 +147,7 @@ As políticas finais devem corresponder à matriz atual do README: o jogador pod
 3. Execute `powershell -ExecutionPolicy Bypass -File scripts/check-test-apis.ps1`; Auth health, rota Data API e leitura Auth Admin devem retornar sucesso antes de preparar contas.
 4. Em banco novo, execute `powershell -ExecutionPolicy Bypass -File scripts/apply-test-migrations.ps1`. O script usa `psql` com senha em variável de processo, exige banco de aplicação vazio, aplica as dez migrations em ordem, cada uma com transação e ledger. Em projeto de teste que já tem exatamente as migrations 01–15, use `scripts/apply-test-followup-migration.ps1` para aplicar somente a 16; o script recusa qualquer outro histórico e não reaplica migrations.
 5. Execute `node scripts/prepare-supabase-test-accounts.mjs`. Cria/ajusta três contas confirmadas via Auth Admin, sem enviar e-mail, e define um mestre/dois jogadores apenas no projeto de teste.
-4. Defina as variáveis abaixo apenas no ambiente local, nunca no repositório. A chave deve ser publishable/anon do projeto descartável.
+Configure as variáveis abaixo somente em `.env.test.local`, nunca no repositório. Publishable e service role devem pertencer ao projeto descartável.
 
 ```text
 CRONICAS_ALLOW_SUPABASE_INTEGRATION_TESTS=YES_USE_DEDICATED_TEST_PROJECT
@@ -165,11 +165,15 @@ SUPABASE_TEST_PROJECT_REF=<ref correspondente à URL>
 SUPABASE_PRODUCTION_PROJECT_REF=<ref de produção obrigatório para o bloqueio>
 ```
 
-Execute `powershell -ExecutionPolicy Bypass -File scripts/test-supabase-integration.ps1`. O script valida variáveis, URL/ref, exige o ref de produção para comparação, recusa qualquer igualdade e exige digitação do ref de teste e confirmação destrutiva. Os testes criam fixtures UUID e um usuário Auth descartável para revogação, e tentam limpar os dados em `finally`/`afterAll`; uma interrupção pode deixar registros. Após os testes, `node scripts/cleanup-supabase-test-accounts.mjs` remove somente personagens `integration-%`, retratos correspondentes e as três contas configuradas; aborta se encontrar personagens com outros nomes.
+Execute `powershell -ExecutionPolicy Bypass -File scripts/test-supabase-integration.ps1`. O script valida variáveis, URL/ref, exige o ref de produção para comparação, recusa qualquer igualdade e exige digitação do ref de teste e confirmação destrutiva. Os testes criam fixtures UUID e um usuário Auth descartável para revogação, e tentam limpar em `finally`/`afterAll`. Depois, `node scripts/cleanup-supabase-test-accounts.mjs` remove personagens `integration-%`, todos os objetos do bucket privado de teste e as três contas configuradas; aborta se houver personagens com outros nomes.
 
 Supabase local via CLI requer Docker, que não estava disponível nesta execução. A CLI 3.8.0 foi obtida via `npx` sem alteração de dependências e `psql` local foi usado para o banco remoto de teste. A service role do projeto descartável é exigida para preparar contas e a fixture de revogação; nunca use essa chave em produção ou navegador.
 
-Estado da execução do Incremento 06.2: as dez migrations foram aplicadas e registradas no ledger de `cronicas-web-test`; o preflight confirmou schema de aplicação vazio antes da primeira aplicação. Após corrigir a URL base, Auth, Data API e Auth Admin responderam com sucesso. A primeira integração encontrou SQLSTATE `42702`: os output variables `character_id`/`version` da RPC conflitavam com colunas não qualificadas. A nova migration `20261228160000_fix_character_concurrency_rpc_ambiguity.sql` instala `#variable_conflict use_column` sem alterar dados. Migration 16 foi aplicada uma única vez, e os 15 testes de integração passaram. Depois executei o cleanup: zero personagens residuais e remoção das três contas fictícias. Nenhuma operação foi feita em produção.
+Estado da execução do Incremento 06.2: as dez migrations foram aplicadas e registradas no ledger de `cronicas-web-test`; o preflight confirmou schema de aplicação vazio antes da primeira aplicação. Após corrigir a URL base, Auth, Data API e Auth Admin responderam com sucesso. A primeira integração encontrou SQLSTATE `42702`: os output variables `character_id`/`version` da RPC conflitavam com colunas não qualificadas. A nova migration `20261228160000_fix_character_concurrency_rpc_ambiguity.sql` instala `#variable_conflict use_column` sem alterar dados. Migration 16 foi aplicada uma única vez, e os 15 testes de integração passaram. Depois executei o cleanup: três personagens fictícios, seis objetos de Storage e as três contas de teste foram removidos. Nenhuma operação foi feita em produção.
+
+Validação da história de produção sem migration 12: `scripts/validate-migrations-without-12.ps1` cria um PostgreSQL 18 temporário com stubs mínimos de Auth/Storage, aplica migrations 01–11 e 13–16 e executa uma criação RPC de mestre e uma edição autenticada de jogador, incluindo CAS/version bump. O smoke test passou. Isso valida a composição SQL/RLS/RPC, mas não substitui os serviços gerenciados de Auth/Storage; o Supabase hospedado de teste foi validado na sequência completa, que inclui 12.
+
+Revisão visual autenticada com Chromium/Playwright: 45 combinações de nove páginas/rotas e larguras **360, 390, 768, 1024 e 1440 px**. Não houve overflow horizontal. Campo privado de notas presente no editor mestre e ausente no editor jogador. Capturas ficaram em diretório temporário privado fora do repositório; Playwright foi usado sem adicionar dependência ao projeto.
 
 ## 10. Verificação read-only do banco
 
@@ -183,15 +187,15 @@ Preservação de zeros e campos vazios é coberta por testes unitários e integr
 
 ## 12. Backup e recuperação
 
-No Supabase Free, trate backup como manual/best-effort; confira limites atuais no Dashboard. A documentação oficial informa backups diários automáticos para Pro/Team/Enterprise. Faça exports frequentes para armazenamento privado, criptografado e fora do GitHub; teste restauração em projeto separado. `supabase db dump` não exporta schemas gerenciados de Auth/Storage, e dump SQL não contém bytes dos objetos.
+No Supabase Free, trate backup como manual/best-effort; confira limites atuais no Dashboard. Faça exports frequentes para armazenamento privado, criptografado e fora do GitHub. Dump SQL de `public` não recupera contas/sessões/configurações gerenciadas de Auth nem bytes de Storage.
 
 ### PostgreSQL e retratos
 
-Use CLI Supabase atual autenticada: `supabase db dump --linked --file <caminho-privado>` conforme as opções da versão, ou `pg_dump` com connection string do Dashboard guardada em secret manager/variável privada. Não coloque URL com senha em histórico de shell. Restrinja e criptografe o dump, valide tamanho/hash e mantenha cópias em locais separados.
+`scripts/backup-supabase.ps1 -EnvironmentFile <arquivo-local> -BackupDirectory <diretório-privado>` usa `pg_dump` custom no schema `public`, baixa recursivamente `character-portraits` por API e verifica SHA-256. Valida origem/ref, pede confirmação, recusa destinos dentro do repositório e usa senha PostgreSQL somente em variável de processo. Para uma operação futura autorizada, `.env.backup.local` (ignorado pelo Git) usa `SUPABASE_BACKUP_URL`, `SUPABASE_BACKUP_PROJECT_REF`, `SUPABASE_BACKUP_SERVICE_ROLE_KEY`, `SUPABASE_BACKUP_DB_URL` e `SUPABASE_PRODUCTION_PROJECT_REF`. Não crie/obtenha credenciais de produção sem autorização explícita.
 
-Para o bucket privado `character-portraits`, a CLI atual documenta cópia recursiva experimental. Após confirmar a versão/flags e projeto ativo, use `supabase storage cp --experimental --recursive --linked ss:///character-portraits <diretório-privado>`. Primeiro liste objetos e confirme quantidade/tamanho. Não torne o bucket público. O backup de paths/metadados não substitui os bytes.
+O backup de Storage contém bytes do bucket privado e preserva paths relativos. Não torne o bucket público; paths/metadados no dump SQL não substituem os objetos.
 
-Depois de guardar o dump e os arquivos fora da raiz do repositório, gere e confira manifestos com `powershell -ExecutionPolicy Bypass -File scripts/verify-private-backup.ps1 -BackupDirectory <diretório-privado>` e depois `... -Verify`. O script recusa diretórios dentro do repositório, grava somente caminhos relativos, bytes e SHA-256 e não lê/exibe conteúdo. `.gitignore` também ignora diretórios de backup e extensões comuns, como proteção complementar; não substitui armazenamento privado.
+`scripts/verify-private-backup.ps1` gera/verifica manifestos com caminhos relativos, bytes e SHA-256 sem exibir conteúdo. Recusa diretórios dentro do repositório. As regras `.gitignore` são defesa complementar, não substituem armazenamento privado.
 
 ### Restauração
 
@@ -201,22 +205,26 @@ Depois de guardar o dump e os arquivos fora da raiz do repositório, gere e conf
 4. Clone o commit conhecido do GitHub e publique pela Vercel. Reconfigure domínios/ambientes e injete as variáveis/segredos pelos painéis; não os recupere de logs ou backups públicos.
 5. Rode typecheck, lint, testes, audit e build; valide Auth, RLS, fichas e retratos no projeto restaurado isolado. Só então planeje troca de tráfego. Não aplique migrations como parte automática de restore.
 
+Com fixtures sintéticas do projeto de teste, executei `scripts/backup-supabase.ps1`, verifiquei o dump custom e cinco objetos Storage, e restaurei as linhas públicas com `scripts/verify-local-backup-restore.ps1` num PostgreSQL local temporário. As contagens SQL corresponderam e os cinco arquivos restaurados tiveram hashes iguais. Um primeiro restore integral de DDL encontrou o parâmetro Supabase/PostgreSQL `pg_attver`, não aceito pelo PostgreSQL local; o teste foi ajustado para recriar schema via migrations e restaurar apenas dados. Isso valida a restauração local de `public` e cópia dos bytes, não a recriação de usuários/configuração Auth nem upload de volta a um bucket Supabase.
+
 ## 13. Limitações e prontidão v1.0.0
 
-- O banco real não foi consultado nesta auditoria; estado de migrations, triggers, grants e policies remotos permanece não verificado.
-- O projeto isolado e variáveis de integração não estão disponíveis nesta sessão; testes Supabase foram ignorados. Docker e Supabase CLI também não estavam disponíveis.
-- Testes de revogação Auth, corrida CAS e transferência foram preparados, mas não executados contra PostgreSQL/Supabase real.
-- A ferramenta de navegador só permitiu viewport atual de 800 px; home/login sem autenticação foram verificados e não apresentaram overflow nesse viewport. Editor autenticado e larguras 360/390/768/1024/Desktop ainda precisam revisão visual.
-- Não há teste de carga/performance representativo. Controle de concorrência CAS está implementado no código/migration, mas requer aplicação e validação no banco isolado.
-- Sem backup automático no Free; restore de Auth/configuração/Storage exige passos separados e ainda não foi ensaiado.
+- O banco de produção não foi consultado nem modificado; estado remoto de migrations/policies/grants/triggers permanece pendente de auditoria read-only.
+- Os 15 testes de integração hospedados passaram no projeto de teste; na suíte padrão continuam opt-in e aparecem como skipped sem a flag/env de integração.
+- Restore foi ensaiado com fixtures fictícias localmente; Auth/configuração e restauração Storage em outro projeto Supabase ainda não foram testados.
+- Revisão visual autenticada executada nas cinco larguras requeridas sem overflow; não há teste de carga/performance representativo.
+- A sequência sem migration 12 foi validada em PostgreSQL local com stubs mínimos de Auth/Storage, não numa segunda instância Supabase hospedada.
+- Supabase Free não oferece backup automático incluído; mantenha cópias externas privadas e teste Auth/Storage separadamente.
 
-Assim, a base local está tecnicamente saudável, mas v1.0.0 ainda depende de aplicação manual da migration 15 no ambiente aprovado, integração Supabase isolada, revisão read-only de produção, revisão visual completa e teste real de restauração. Não declarar concluída antes dessas pendências.
+Os incrementos 06.1/06.2 estão validados em ambiente isolado; v1.0.0 ainda depende de backup autorizado, auditoria read-only da produção, aplicação aprovada das migrations 15/16, deploy coordenado e smoke tests de produção.
 
 ### Ordem de ações manuais para liberação
 
-1. Em projeto Supabase descartável, aplique a sequência completa até `20261228150000` e execute `scripts/test-supabase-integration.ps1` com as credenciais sintéticas; confirme que os testes de revogação e corrida concorrente não foram ignorados.
-2. Gere e valide um backup privado de banco e objetos; faça restauração apenas em outro projeto isolado. Nunca no projeto de produção.
-3. No SQL Editor de produção, execute e salve os resultados dos blocos read-only de `auditoria-banco-producao.sql`. Compare definitions, não apenas migration ledger. Nenhum resultado foi obtido automaticamente nesta execução.
-4. Com backup validado, janela curta e autorização explícita do operador, aplique em ordem `20261228150000_add_character_optimistic_concurrency.sql` e `20261228160000_fix_character_concurrency_rpc_ambiguity.sql` em produção. Não aplique retroativamente a migration 12. A 15 adiciona versão/contrato CAS; a 16 corrige a resolução de nomes da RPC.
-5. Publique logo em seguida o deploy com este contrato RPC. Durante a janela entre migrations e deploy, versão antiga não grava e a nova aplicação ainda não deve receber tráfego; o default da RPC rejeita chamadas antigas sem versão, sem persistir. Depois do deploy, confirme carregamento e salvamento autorizado com contas de teste aprovadas, conflito entre duas sessões, segurança de notas/Storage e logs sanitizados.
-6. Faça revisão visual autenticada nas larguras 360, 390, 768, 1024 e desktop. Só depois de validação integrada e restore ensaiado decidir o tag/release v1.0.0.
+1. Gerar e validar backup privado de banco e Storage, somente com credenciais de produção autorizadas; armazenar fora do GitHub.
+2. Testar restauração do dump/objetos em projeto ou PostgreSQL isolado e validar Auth/configuração separadamente.
+3. Executar somente `SELECT` de `auditoria-banco-producao.sql` no SQL Editor de produção; comparar objetos efetivos, não apenas ledger.
+4. Com backup e janela aprovados, aplicar 15 e depois 16; não aplicar 12. A migration 16 pressupõe a RPC versionada da 15.
+5. Publicar a nova aplicação somente após ambas as migrations. A versão anterior falha de forma fechada ao salvar durante a mudança; não restaurar código antigo esperando a RPC antiga.
+6. Fazer smoke tests de login, ficha própria, notas, Storage e conflito concorrente com contas aprovadas, sem operações destrutivas em produção.
+7. Se o código falhar, rollback da Vercel é rollback somente de código; não desfaz migrations. Recuperação do banco é um procedimento separado de restore a partir de backup testado, nunca `down` automático destas migrations.
+8. Revisar logs e integridade read-only e então avaliar release v1.0.0.

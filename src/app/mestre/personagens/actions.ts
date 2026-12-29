@@ -22,16 +22,21 @@ export async function saveMasterCharacter(input: unknown): Promise<SaveResult> {
       p_items: toRpcItems(parsed.value.items),
       p_conditions: toRpcConditions(parsed.value.conditions),
       p_gm_notes: parsed.value.gmNotes,
+      p_expected_version: parsed.value.id ? parsed.value.version : 0,
     });
 
-    if (error || typeof data !== "string") {
+    if (error?.code === "40001") {
+      return { ok: false, conflict: true, error: "Outra sessão alterou esta ficha. Suas alterações locais foram mantidas; recarregue a versão atual antes de editar novamente." };
+    }
+    const saved = Array.isArray(data) ? data[0] as { character_id?: unknown; version?: unknown } | undefined : undefined;
+    if (error || typeof saved?.character_id !== "string" || typeof saved.version !== "number") {
       return { ok: false, error: "Não foi possível salvar a ficha. Verifique os dados e tente novamente." };
     }
 
     revalidatePath("/mestre/personagens");
     revalidatePath("/mestre/npcs");
-    revalidatePath(`/mestre/personagens/${data}`);
-    return { ok: true, id: data };
+    revalidatePath(`/mestre/personagens/${saved.character_id}`);
+    return { ok: true, id: saved.character_id, version: saved.version };
   } catch {
     return { ok: false, error: "Não foi possível salvar a ficha. Tente novamente." };
   }
@@ -44,7 +49,7 @@ export async function duplicateMasterCharacter(inputId: unknown): Promise<SaveRe
   const loaded = await getCharacterEditorData(id, "mestre");
   if (loaded.error || !loaded.data) return { ok: false, error: "Não foi possível carregar a ficha para duplicação." };
 
-  return saveMasterCharacter({ ...loaded.data, id: null, playerId: "", status: "rascunho" });
+  return saveMasterCharacter({ ...loaded.data, id: null, version: 0, playerId: "", status: "rascunho" });
 }
 
 export async function archiveMasterCharacter(inputId: unknown): Promise<SaveResult> {
@@ -66,13 +71,13 @@ async function setCharacterStatus(inputId: unknown, status: "ativo" | "arquivado
       .from("characters")
       .update({ status, updated_at: new Date().toISOString() })
       .eq("id", id)
-      .select("id")
+      .select("id, version")
       .maybeSingle();
     if (error || !data) return { ok: false, error: "Não foi possível atualizar o estado da ficha." };
     revalidatePath("/mestre/personagens");
     revalidatePath("/mestre/npcs");
     revalidatePath(`/mestre/personagens/${id}`);
-    return { ok: true, id };
+    return { ok: true, id, version: data.version };
   } catch {
     return { ok: false, error: "Não foi possível atualizar o estado da ficha." };
   }

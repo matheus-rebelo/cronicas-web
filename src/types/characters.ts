@@ -89,6 +89,8 @@ export type CharacterConditionInput = {
 
 export type CharacterEditorValue = {
   id: string | null;
+  /** Monotonic server version used for optimistic save concurrency. Zero means unsaved. */
+  version: number;
   characterType: CharacterType;
   status: CharacterStatus;
   name: string;
@@ -124,7 +126,9 @@ export type CharacterProfileOption = {
   profilePresent: boolean;
 };
 
-export type SaveResult = { ok: true; id: string } | { ok: false; error: string };
+export type SaveResult =
+  | { ok: true; id: string; version?: number }
+  | { ok: false; error: string; conflict?: boolean };
 
 export const emptyMechanics: ManualMechanics = {
   legacyExtra: {},
@@ -179,6 +183,7 @@ export const emptyPlayerData: PlayerDataInput = {
 
 export const emptyCharacterEditorValue: CharacterEditorValue = {
   id: null,
+  version: 0,
   characterType: "pj",
   status: "rascunho",
   name: "",

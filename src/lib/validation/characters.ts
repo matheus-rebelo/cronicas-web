@@ -345,9 +345,12 @@ export function parseMasterCharacterInput(input: unknown): ValidationResult<Char
   if (input.status !== "rascunho" && input.status !== "ativo" && input.status !== "arquivado") return invalid("Estado da ficha inválido.");
   if (id.value && !UUID_PATTERN.test(id.value)) return invalid("Identificador de ficha inválido.");
   if (playerId.value && !UUID_PATTERN.test(playerId.value)) return invalid("Identificador de jogador inválido.");
+  if (id.value && (!Number.isSafeInteger(input.version) || Number(input.version) < 1)) return invalid("Versão da ficha inválida. Atualize a página e tente novamente.");
+  if (!id.value && input.version !== 0) return invalid("Versão inicial da ficha inválida.");
 
   return valid({
     id: id.value || null,
+    version: id.value ? Number(input.version) : 0,
     characterType: input.characterType as CharacterType,
     status: input.status as CharacterStatus,
     name: name.value,
@@ -364,6 +367,7 @@ export function parseMasterCharacterInput(input: unknown): ValidationResult<Char
 }
 
 export function parsePlayerCharacterInput(input: unknown): ValidationResult<{
+  version: number;
   name: string;
   age: string;
   mechanics: ManualMechanics;
@@ -372,6 +376,7 @@ export function parsePlayerCharacterInput(input: unknown): ValidationResult<{
   conditions: CharacterConditionInput[];
 }> {
   if (!isRecord(input)) return invalid("Dados da ficha inválidos.");
+  if (!Number.isSafeInteger(input.version) || Number(input.version) < 1) return invalid("Versão da ficha inválida. Atualize a página e tente novamente.");
   const name = readText(input.name, "name");
   const age = readText(input.age, "age");
   const mechanics = readMechanics(input.mechanics);
@@ -384,7 +389,7 @@ export function parsePlayerCharacterInput(input: unknown): ValidationResult<{
   if (!playerData.ok) return invalid(playerData.error);
   if (!items.ok) return invalid(items.error);
   if (!conditions.ok) return invalid(conditions.error);
-  return valid({ name: name.value, age: age.value, mechanics: mechanics.value, playerData: playerData.value, items: items.value, conditions: conditions.value });
+  return valid({ version: Number(input.version), name: name.value, age: age.value, mechanics: mechanics.value, playerData: playerData.value, items: items.value, conditions: conditions.value });
 }
 
 export function parseCharacterId(input: unknown): string | null {

@@ -148,4 +148,21 @@ describe("CharacterEditor player interaction", () => {
     await waitFor(() => expect(screen.getByText("Alterações salvas.")).toBeTruthy());
     expect(mocks.router.refresh).toHaveBeenCalled();
   }, 20_000);
+
+  it("keeps local edits after a server-side concurrent-save conflict", async () => {
+    const user = userEvent.setup();
+    mocks.savePlayerCharacter.mockResolvedValueOnce({
+      ok: false,
+      conflict: true,
+      error: "Outra sessão alterou esta ficha. Suas alterações locais foram mantidas; recarregue a versão atual antes de editar novamente.",
+    });
+    renderPlayer();
+    await user.clear(screen.getByLabelText("Nome"));
+    await user.type(screen.getByLabelText("Nome"), "Minha edição local");
+    await user.click(screen.getByRole("button", { name: "Salvar alterações" }));
+
+    expect((await screen.findByRole("alert")).textContent).toContain("Outra sessão alterou esta ficha");
+    expect((screen.getByLabelText("Nome") as HTMLInputElement).value).toBe("Minha edição local");
+    expect(screen.getByRole("button", { name: "Descartar alterações locais e recarregar" })).toBeTruthy();
+  });
 });

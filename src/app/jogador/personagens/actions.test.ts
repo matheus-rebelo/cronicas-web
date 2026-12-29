@@ -33,12 +33,13 @@ describe("player character save action", () => {
     vi.clearAllMocks();
     mocks.requireRole.mockResolvedValue({ id: playerId, role: "jogador" });
     mocks.linkedCharacter.mockResolvedValue({ data: { id: characterId, character_type: "pj", player_id: playerId }, error: null });
-    mocks.rpc.mockResolvedValue({ data: characterId, error: null });
+    mocks.rpc.mockResolvedValue({ data: [{ character_id: characterId, version: 3 }], error: null });
   });
 
   function input() {
     return {
       id: characterId,
+      version: 2,
       data: {
         name: "Nome editado",
         age: "41",
@@ -65,9 +66,10 @@ describe("player character save action", () => {
 
   it("checks current ownership and sends all authorized manual fields to the RPC", async () => {
     const result = await savePlayerCharacter(input());
-    expect(result).toEqual({ ok: true, id: characterId });
+    expect(result).toEqual({ ok: true, id: characterId, version: 3 });
     expect(mocks.rpc).toHaveBeenCalledWith("save_character_bundle", expect.objectContaining({
       p_character_id: characterId,
+      p_expected_version: 2,
       p_character: expect.objectContaining({
         name: "Nome editado",
         age: "41",
@@ -104,5 +106,10 @@ describe("player character save action", () => {
       flow: "save-player-character",
       error: expect.objectContaining({ code: "42501", status: 403 }),
     }));
+  });
+
+  it("returns a conflict without treating stale local data as saved", async () => {
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: "40001", status: 400, message: "Character version conflict" } });
+    await expect(savePlayerCharacter(input())).resolves.toMatchObject({ ok: false, conflict: true, error: expect.stringContaining("Outra sessão alterou") });
   });
 });

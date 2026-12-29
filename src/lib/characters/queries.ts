@@ -107,7 +107,7 @@ export async function getCharacterEditorData(
     const supabase = await createClient();
     const { data: character, error: characterError } = await supabase
       .from("characters")
-      .select("id, created_by, player_id, character_type, status, name, age, mechanical_data")
+      .select("id, created_by, player_id, character_type, status, name, age, mechanical_data, version")
       .eq("id", characterId)
       .maybeSingle();
 
@@ -131,6 +131,7 @@ export async function getCharacterEditorData(
     const value: CharacterEditorValue = {
       ...emptyCharacterEditorValue,
       id: character.id,
+      version: character.version,
       characterType: character.character_type,
       status: character.status,
       name: character.name,

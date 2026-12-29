@@ -27,3 +27,11 @@ pnpm-debug.log*
 *.tsbuildinfo
 
 /docs/sistema/
+
+# Private exports and backups must stay outside the public repository.
+/backups/
+/supabase/backups/
+*.supabase-backup
+*.dump
+*.backup
+*.sql.gz

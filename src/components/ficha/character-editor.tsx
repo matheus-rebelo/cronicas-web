@@ -108,6 +108,7 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [feedbackIsError, setFeedbackIsError] = useState(false);
+  const [saveConflict, setSaveConflict] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [portraitQueued, setPortraitQueued] = useState(false);
   const [savedNewCharacterId, setSavedNewCharacterId] = useState<string | null>(null);
@@ -328,18 +329,20 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
     try {
       const result = isMaster
         ? await saveMasterCharacter(form)
-        : await savePlayerCharacter({ id: form.id, data: { name: form.name, age: form.age, mechanics: form.mechanics, playerData: form.playerData, items: form.items, conditions: form.conditions } });
+        : await savePlayerCharacter({ id: form.id, version: form.version, data: { name: form.name, age: form.age, mechanics: form.mechanics, playerData: form.playerData, items: form.items, conditions: form.conditions } });
       if (!result.ok) {
         setFeedback(result.error);
         setFeedbackIsError(true);
+        setSaveConflict(Boolean(result.conflict));
         return;
       }
 
       const creatingCharacter = isMaster && !form.id;
       const queuedPortrait = creatingCharacter && portraitQueued;
-      const saved = { ...form, id: result.id };
+      const saved = { ...form, id: result.id, version: result.version ?? form.version };
       setForm(saved);
       setSavedSnapshot(JSON.stringify(saved));
+      setSaveConflict(false);
       setFeedback(queuedPortrait ? "Ficha salva; enviando o retrato selecionado…" : "Alterações salvas.");
       if (creatingCharacter && queuedPortrait) {
         const portraitUploaded = await portraitRef.current?.uploadStaged(result.id);
@@ -400,11 +403,11 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
       setFeedback(result.ok ? (status === "arquivado" ? "Ficha arquivada." : "Ficha restaurada.") : result.error);
       setFeedbackIsError(!result.ok);
       if (result.ok) {
-        const updatedForm = { ...form, status };
+        const updatedForm = { ...form, status, version: result.version ?? form.version };
         setForm(updatedForm);
         setSavedSnapshot((snapshot) => {
           try {
-            return JSON.stringify({ ...(JSON.parse(snapshot) as CharacterEditorValue), status });
+            return JSON.stringify({ ...(JSON.parse(snapshot) as CharacterEditorValue), status, version: result.version ?? form.version });
           } catch {
             return JSON.stringify(updatedForm);
           }
@@ -866,6 +869,12 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
         </button>
         {dirty ? <span className="text-xs text-amber-200" aria-live="polite">Há alterações não salvas.</span> : !feedback ? <span className="text-xs text-[var(--muted)]" aria-live="polite">Sem alterações pendentes.</span> : null}
         {feedback ? <span role={feedbackIsError ? "alert" : "status"} className={`text-xs ${feedbackIsError ? "text-red-300" : "text-emerald-200"}`}>{feedback}</span> : null}
+        {saveConflict && !feedback ? <span role="alert" className="text-xs text-red-300">Esta versão ficou desatualizada; suas alterações locais continuam preservadas.</span> : null}
+        {saveConflict ? <button type="button" onClick={() => {
+          if (!window.confirm("Recarregar a versão atual descartará suas alterações locais. Deseja continuar?")) return;
+          approvedNavigationRef.current = true;
+          window.location.reload();
+        }} className="min-h-10 rounded-md border border-amber-700 px-3 py-2 text-xs text-amber-100 hover:bg-amber-950/40">Descartar alterações locais e recarregar</button> : null}
         {savedNewCharacterId ? <button type="button" onClick={() => { const id = savedNewCharacterId; setSavedNewCharacterId(null); router.replace(`/mestre/personagens/${id}`); }} className="rounded-md border border-[var(--border)] px-3 py-2 text-xs text-[var(--accent)] hover:border-[var(--accent)]">Abrir ficha salva</button> : null}
         {isMaster && form.id ? (
           <div className="ml-auto flex flex-wrap gap-2">

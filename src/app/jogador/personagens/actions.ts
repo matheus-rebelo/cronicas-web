@@ -16,7 +16,7 @@ export async function savePlayerCharacter(input: unknown): Promise<SaveResult> {
   const record = input as Record<string, unknown>;
   const id = parseCharacterId(record.id);
   if (!id) return { ok: false, error: "Identificador de ficha inválido." };
-  const parsed = parsePlayerCharacterInput(record.data);
+  const parsed = parsePlayerCharacterInput({ ...(typeof record.data === "object" && record.data !== null ? record.data : {}), version: record.version });
   if (!parsed.ok) return { ok: false, error: parsed.error };
 
   let stage = "player-client-initialization";
@@ -46,13 +46,18 @@ export async function savePlayerCharacter(input: unknown): Promise<SaveResult> {
       p_items: toRpcItems(parsed.value.items),
       p_conditions: toRpcConditions(parsed.value.conditions),
       p_gm_notes: null,
+      p_expected_version: parsed.value.version,
     });
 
     if (error) {
       logAuthDiagnostic({ stage, flow: "save-player-character", error });
+      if (error.code === "40001") {
+        return { ok: false, conflict: true, error: "Outra sessão alterou esta ficha. Suas alterações locais foram mantidas; recarregue a versão atual antes de editar novamente." };
+      }
       return { ok: false, error: "Não foi possível salvar as alterações autorizadas. Atualize a página e tente novamente." };
     }
-    if (typeof data !== "string" || data.toLowerCase() !== id.toLowerCase()) {
+    const saved = Array.isArray(data) ? data[0] as { character_id?: unknown; version?: unknown } | undefined : undefined;
+    if (typeof saved?.character_id !== "string" || saved.character_id.toLowerCase() !== id.toLowerCase() || typeof saved.version !== "number") {
       logAuthDiagnostic({ stage: "rpc-result-identity-check", flow: "save-player-character", knownFailure: "account-inconsistency" });
       return { ok: false, error: "O serviço não confirmou a identidade da ficha salva." };
     }
@@ -63,7 +68,7 @@ export async function savePlayerCharacter(input: unknown): Promise<SaveResult> {
     revalidatePath("/mestre");
     revalidatePath("/mestre/personagens");
     revalidatePath(`/mestre/personagens/${id}`);
-    return { ok: true, id };
+    return { ok: true, id, version: saved.version };
   } catch (error) {
     logAuthDiagnostic({ stage, flow: "save-player-character", error });
     return { ok: false, error: "Não foi possível salvar as alterações autorizadas." };

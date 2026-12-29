@@ -30,8 +30,22 @@ describe("character input validation", () => {
     if (!result.ok) expect(result.error).toContain("numérico");
   });
 
+  it("requires a positive safe version token for updates while allowing version zero on creation", () => {
+    const creation = parseMasterCharacterInput({ ...emptyCharacterEditorValue, name: "Nova ficha" });
+    const stalePayload = parseMasterCharacterInput({
+      ...emptyCharacterEditorValue,
+      id: "33333333-3333-4333-8333-333333333333",
+      version: 0,
+      name: "Ficha antiga",
+    });
+    expect(creation.ok).toBe(true);
+    expect(stalePayload.ok).toBe(false);
+    if (!stalePayload.ok) expect(stalePayload.error).toContain("Versão");
+  });
+
   it("accepts full player-owned sheet data while excluding admin fields and notes", () => {
     const result = parsePlayerCharacterInput({
+      version: 4,
       name: "Jogador editou",
       age: "34",
       playerData: emptyCharacterEditorValue.playerData,
@@ -115,6 +129,7 @@ describe("character input validation", () => {
   it("preserves zero values as entered and distinct from empty fields", () => {
     const result = parsePlayerCharacterInput({
       ...emptyCharacterEditorValue,
+      version: 1,
       playerData: { ...emptyCharacterEditorValue.playerData, resources: { ...emptyCharacterEditorValue.playerData.resources, pv: "0", pvMax: "0" } },
       items: [{ itemName: "", details: "", category: "", section: "", quantity: "0", isEquipped: false, durabilityCurrent: "0", durabilityMax: "0" }],
       conditions: [],

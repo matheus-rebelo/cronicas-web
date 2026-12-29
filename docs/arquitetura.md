@@ -143,7 +143,7 @@ As políticas finais devem corresponder à matriz atual do README: o jogador pod
 ## 9. Testes de integração isolados
 
 1. Crie um projeto Supabase separado e descartável, sem copiar dados, usuários, retratos ou chaves de produção. Supabase local via CLI também serve se configurado com Auth, PostgreSQL e Storage.
-2. Aplique em ordem as migrations `20261227150000`, `20261227160000`, `20261227170000`, `20261227180000`, `20261227190000`, `20261228120000`, `20261228130000`, `20261228140000`. Migration 12 é intermediária/restritiva; 13/14 restauram e estabelecem a matriz final. Em produção, 12 não foi aplicada manualmente e 13/14 foram reportadas aplicadas. Não tente reconciliar produção executando migrations sem revisão e backup.
+2. Aplique em ordem as migrations `20261227150000`, `20261227160000`, `20261227170000`, `20261227180000`, `20261227190000`, `20261228120000`, `20261228130000`, `20261228140000`, `20261228150000`. Migration 12 é intermediária/restritiva; 13/14 restauram e estabelecem a matriz final; 15 instala CAS. Em produção, 12 não foi aplicada manualmente e 13/14 foram reportadas aplicadas. Não tente reconciliar produção executando migrations sem revisão e backup.
 3. Crie usuários descartáveis de mestre/jogador no Auth Dashboard. Confirme perfil jogador criado pelo trigger e promova somente o mestre do projeto de teste pelo SQL de provisionamento do README. Crie outro jogador para a verificação opcional de transferência.
 4. Defina as variáveis abaixo apenas no ambiente local, nunca no repositório. A chave deve ser publishable/anon do projeto descartável.
 
@@ -151,69 +151,30 @@ As políticas finais devem corresponder à matriz atual do README: o jogador pod
 CRONICAS_ALLOW_SUPABASE_INTEGRATION_TESTS=YES_USE_DEDICATED_TEST_PROJECT
 SUPABASE_TEST_URL=<URL do projeto descartável>
 SUPABASE_TEST_PUBLISHABLE_KEY=<chave pública do projeto descartável>
+SUPABASE_TEST_SERVICE_ROLE_KEY=<chave service role exclusiva do projeto descartável>
 SUPABASE_TEST_MASTER_EMAIL=<email sintético do mestre>
 SUPABASE_TEST_MASTER_PASSWORD=<senha exclusiva de teste>
 SUPABASE_TEST_PLAYER_EMAIL=<email sintético do jogador>
 SUPABASE_TEST_PLAYER_PASSWORD=<senha exclusiva de teste>
-SUPABASE_TEST_SECOND_PLAYER_EMAIL=<opcional>
-SUPABASE_TEST_SECOND_PLAYER_PASSWORD=<opcional>
+SUPABASE_TEST_SECOND_PLAYER_EMAIL=<email sintético do segundo jogador>
+SUPABASE_TEST_SECOND_PLAYER_PASSWORD=<senha exclusiva do segundo jogador>
+SUPABASE_TEST_PROJECT_REF=<ref correspondente à URL>
+SUPABASE_PRODUCTION_PROJECT_REF=<ref de produção obrigatório para o bloqueio>
 ```
 
-Execute `npm.cmd test -- tests/integration/characters.test.ts`. O teste cria fixtures UUID com prefixo `integration-` e tenta remover retratos/personagens em `afterAll`; uma interrupção pode deixar fixtures, por isso use projeto descartável e apague-o ao final. Os casos verificam persistência, isolamento de ficha própria/NPC/sem vínculo/notas privadas, Storage e URLs assinadas, desvinculação, transferência opcional, edições integrais com proteção administrativa, zeros, escrita direta, atomicidade da RPC e edição do mestre. O conjunto não simula exclusão de usuário Auth; preservação após revogação está sustentada por FK `player_id ON DELETE SET NULL`, mas exige teste manual isolado ou teste automatizado adicional para cobertura total.
+Execute `powershell -ExecutionPolicy Bypass -File scripts/test-supabase-integration.ps1`. O script valida variáveis, URL/ref, exige o ref de produção para comparação, recusa qualquer igualdade e exige digitação do ref de teste e confirmação destrutiva. Os testes criam fixtures UUID e um usuário Auth descartável para revogação, e tentam limpar os dados em `finally`/`afterAll`; uma interrupção pode deixar registros, por isso use projeto descartável e remova-o ao final. Cobertura inclui persistência, isolamento, escrita direta, transferência, revogação Auth, preservação de ficha, atomicidade e concorrência.
+
+Supabase local via CLI requer Docker, que não estava disponível nesta execução. Para ambiente remoto isolado gratuito, crie projeto de teste independente no Dashboard, aplique as migrations, crie três contas de teste e promova apenas o mestre de teste pelo procedimento do README. A service role do projeto descartável é exigida somente para a fixture de revogação; nunca use essa chave em produção ou navegador.
 
 ## 10. Verificação read-only do banco
 
-No SQL Editor do projeto correto, executar somente consultas `SELECT`. Não rodar `UPDATE`, `ALTER`, `INSERT`, `DELETE` ou `supabase db push`. Como o histórico de produção foi parcialmente aplicado manualmente, `schema_migrations` pode não representar o estado; compare definições efetivas.
-
-```sql
--- Ledger registrado; não prova execuções manuais
-select version, name from supabase_migrations.schema_migrations order by version;
-
--- Policies das tabelas privadas
-select schemaname, tablename, policyname, permissive, roles, cmd, qual, with_check
-from pg_policies
-where schemaname = 'public'
-  and tablename in ('profiles','characters','character_player_data','character_items','character_conditions','gm_notes')
-order by tablename, policyname;
-
--- Grants efetivos de tabelas
-select table_name, grantee, privilege_type
-from information_schema.role_table_grants
-where table_schema = 'public'
-  and table_name in ('profiles','characters','character_player_data','character_items','character_conditions','gm_notes')
-order by table_name, grantee, privilege_type;
-
--- Modo e ACL de funções relevantes
-select p.oid::regprocedure as function_name, p.prosecdef as security_definer,
-       p.proconfig, p.proacl
-from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-where n.nspname = 'public'
-  and p.proname in ('current_profile_role','handle_new_user','save_character_bundle',
-                    'protect_player_character_admin_fields','protect_player_character_resource_maxima')
-order by 1;
-
--- Triggers ativos
-select event_object_schema, event_object_table, trigger_name, action_timing,
-       event_manipulation, action_statement
-from information_schema.triggers
-where (event_object_schema = 'public' and event_object_table in
-       ('profiles','characters','character_player_data'))
-   or (event_object_schema = 'auth' and event_object_table = 'users')
-order by event_object_schema, event_object_table, trigger_name;
-
--- Bucket e políticas Storage
-select id, name, public, file_size_limit, allowed_mime_types
-from storage.buckets where id = 'character-portraits';
-select schemaname, tablename, policyname, roles, cmd, qual, with_check
-from pg_policies where schemaname = 'storage' and tablename = 'objects'
-order by policyname;
-```
+Use os blocos independentes em [`auditoria-banco-producao.sql`](auditoria-banco-producao.sql) no SQL Editor do projeto correto. Todos são `SELECT`; não execute nenhuma migration ou operação de escrita. O arquivo verifica tabelas/colunas/RLS, policies, privilégios efetivos de `anon`/`authenticated`/`service_role`, funções/RPCs e modos de segurança, triggers ativos, constraints/FKs/ações de exclusão, índices, bucket/policy Storage e ledger opcional. Nenhuma consulta retorna dados de contas ou fichas. O ledger pode não refletir as migrations 13/14 executadas manualmente; priorize as definições efetivas.
 
 ## 11. Concorrência e integridade
 
-O editor exige salvamento explícito, avisa sobre alterações pendentes e bloqueia envios duplicados na interface. A RPC salva personagem e relações em uma transação PostgreSQL; falha numa parte reverte a chamada. Não é controle de concorrência: sessões que carregaram a mesma versão mantêm semântica last-write-wins e uma edição pode sobrescrever a outra (risco médio). Proposta para versão futura: coluna `version bigint not null default 1` (ou timestamp monotônico), parâmetro `expected_version` na RPC, atualização condicional e incremento atômico, erro de conflito e UX de recarregar/comparar/reaplicar. Isso requer migration e alteração do contrato/RPC; não foi implementado neste incremento.
+O editor exige salvamento explícito, avisa sobre alterações pendentes e bloqueia envios duplicados na interface. Migration `20261228150000_add_character_optimistic_concurrency.sql` adiciona `characters.version integer not null default 1`, bump atômico em atualizações da ficha e triggers em dados relacionados. A RPC `save_character_bundle` agora recebe `p_expected_version`, condicionalmente atualiza/valida a linha e retorna `character_id` + versão final na mesma transação. Versão antiga, ausente ou incompatível gera `40001` e rollback integral. Chamadas sem o novo argumento recebem o default inválido, falham sem gravar; criação exige marcador `0`, edição existente exige versão positiva. O servidor converte conflito em mensagem explícita; o formulário preserva alterações locais até o usuário confirmar descarte e reload. Edição de retrato isolada não incrementa a versão do conteúdo porque a RPC da ficha não altera `portrait_path`.
 
-Preservação de zeros e campos vazios é coberta por testes unitários e integração opt-in. Dados relacionados usam FKs/cascade; revogar perfil deixa `player_id` nulo sem apagar ficha. Retratos são substituídos na chave estável, e limpeza por ação administrativa trata erro de Storage antes de limpar a referência. URLs assinadas emitidas continuam válidas até expiração (cinco minutos), mesmo após desvinculação; novas solicitações são bloqueadas pela policy.
+Preservação de zeros e campos vazios é coberta por testes unitários e integração opt-in. Dados relacionados usam FKs/cascade; revogar perfil deixa `player_id` nulo sem apagar ficha. Retratos são substituídos na chave estável, e limpeza por ação administrativa trata erro de Storage antes de limpar a referência. URLs assinadas emitidas continuam válidas até expiração (cinco minutos), mesmo após desvinculação; novas solicitações são bloqueadas pela policy. Operações diretas autorizadas sobre linhas relacionadas também avançam a versão-pai por trigger, para que salvamentos posteriores carreguem o token mais recente.
 
 ## 12. Backup e recuperação
 
@@ -224,6 +185,8 @@ No Supabase Free, trate backup como manual/best-effort; confira limites atuais n
 Use CLI Supabase atual autenticada: `supabase db dump --linked --file <caminho-privado>` conforme as opções da versão, ou `pg_dump` com connection string do Dashboard guardada em secret manager/variável privada. Não coloque URL com senha em histórico de shell. Restrinja e criptografe o dump, valide tamanho/hash e mantenha cópias em locais separados.
 
 Para o bucket privado `character-portraits`, a CLI atual documenta cópia recursiva experimental. Após confirmar a versão/flags e projeto ativo, use `supabase storage cp --experimental --recursive --linked ss:///character-portraits <diretório-privado>`. Primeiro liste objetos e confirme quantidade/tamanho. Não torne o bucket público. O backup de paths/metadados não substitui os bytes.
+
+Depois de guardar o dump e os arquivos fora da raiz do repositório, gere e confira manifestos com `powershell -ExecutionPolicy Bypass -File scripts/verify-private-backup.ps1 -BackupDirectory <diretório-privado>` e depois `... -Verify`. O script recusa diretórios dentro do repositório, grava somente caminhos relativos, bytes e SHA-256 e não lê/exibe conteúdo. `.gitignore` também ignora diretórios de backup e extensões comuns, como proteção complementar; não substitui armazenamento privado.
 
 ### Restauração
 
@@ -236,10 +199,19 @@ Para o bucket privado `character-portraits`, a CLI atual documenta cópia recurs
 ## 13. Limitações e prontidão v1.0.0
 
 - O banco real não foi consultado nesta auditoria; estado de migrations, triggers, grants e policies remotos permanece não verificado.
-- O projeto isolado e variáveis de integração não estão disponíveis nesta sessão; testes Supabase foram ignorados.
-- Teste automatizado de exclusão de usuário Auth não está no conjunto atual.
-- Responsividade não foi verificada visualmente nas larguras 360, 390, 768, 1024 e desktop nesta execução; requer revisão manual autenticada.
-- Não há teste de carga/performance representativo nem controle de concorrência otimista.
+- O projeto isolado e variáveis de integração não estão disponíveis nesta sessão; testes Supabase foram ignorados. Docker e Supabase CLI também não estavam disponíveis.
+- Testes de revogação Auth, corrida CAS e transferência foram preparados, mas não executados contra PostgreSQL/Supabase real.
+- A ferramenta de navegador só permitiu viewport atual de 800 px; home/login sem autenticação foram verificados e não apresentaram overflow nesse viewport. Editor autenticado e larguras 360/390/768/1024/Desktop ainda precisam revisão visual.
+- Não há teste de carga/performance representativo. Controle de concorrência CAS está implementado no código/migration, mas requer aplicação e validação no banco isolado.
 - Sem backup automático no Free; restore de Auth/configuração/Storage exige passos separados e ainda não foi ensaiado.
 
-Assim, a base local está tecnicamente saudável, mas v1.0.0 ainda depende de validação RLS isolada, revisão remota read-only, revisão visual e teste real de restauração. Não declarar concluída antes dessas pendências.
+Assim, a base local está tecnicamente saudável, mas v1.0.0 ainda depende de aplicação manual da migration 15 no ambiente aprovado, integração Supabase isolada, revisão read-only de produção, revisão visual completa e teste real de restauração. Não declarar concluída antes dessas pendências.
+
+### Ordem de ações manuais para liberação
+
+1. Em projeto Supabase descartável, aplique a sequência completa até `20261228150000` e execute `scripts/test-supabase-integration.ps1` com as credenciais sintéticas; confirme que os testes de revogação e corrida concorrente não foram ignorados.
+2. Gere e valide um backup privado de banco e objetos; faça restauração apenas em outro projeto isolado. Nunca no projeto de produção.
+3. No SQL Editor de produção, execute e salve os resultados dos blocos read-only de `auditoria-banco-producao.sql`. Compare definitions, não apenas migration ledger. Nenhum resultado foi obtido automaticamente nesta execução.
+4. Com backup validado, janela curta e autorização explícita do operador, aplique **somente** `20261228150000_add_character_optimistic_concurrency.sql` em produção. Não aplique retroativamente a migration 12. Ela substitui a assinatura/retorno RPC e adiciona a coluna/triggers.
+5. Publique logo em seguida o deploy com este contrato RPC. Durante a janela entre migration e deploy, versão antiga não grava e a nova aplicação ainda não deve receber tráfego; o default da RPC rejeita chamadas antigas sem versão, sem persistir. Depois do deploy, confirme carregamento e salvamento autorizado com contas de teste aprovadas, conflito entre duas sessões, segurança de notas/Storage e logs sanitizados.
+6. Faça revisão visual autenticada nas larguras 360, 390, 768, 1024 e desktop. Só depois de validação integrada e restore ensaiado decidir o tag/release v1.0.0.

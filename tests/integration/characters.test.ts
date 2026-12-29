@@ -2,6 +2,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const explicitlyEnabled = process.env.CRONICAS_ALLOW_SUPABASE_INTEGRATION_TESTS === "YES_USE_DEDICATED_TEST_PROJECT";
+const testServiceRoleKey = process.env.SUPABASE_TEST_SERVICE_ROLE_KEY;
 
 describe.skipIf(!explicitlyEnabled)("character persistence and RLS (dedicated Supabase test project)", () => {
   let master: SupabaseClient;
@@ -12,6 +13,12 @@ describe.skipIf(!explicitlyEnabled)("character persistence and RLS (dedicated Su
   let pjId = "";
   let npcId = "";
   let unlinkedPjId = "";
+
+  async function readCharacterVersion(id: string) {
+    const result = await master.from("characters").select("version").eq("id", id).single();
+    if (result.error) throw new Error("Unable to read isolated fixture version.");
+    return result.data.version as number;
+  }
 
   beforeAll(async () => {
     const url = process.env.SUPABASE_TEST_URL;
@@ -68,9 +75,11 @@ describe.skipIf(!explicitlyEnabled)("character persistence and RLS (dedicated Su
         p_items: [{ item_name: "espada-longa", details: "manual inventory note", quantity: "1", is_equipped: true, durability_current: "0", durability_max: "0" }],
         p_conditions: [{ condition_name: "sangrando", intensity: "1", details: "manual condition note" }],
         p_gm_notes: ["private integration note"],
+        p_expected_version: 0,
       });
-      if (result.error || typeof result.data !== "string") throw new Error("Unable to create integration fixture.");
-      return result.data;
+      const saved = Array.isArray(result.data) ? result.data[0] as { character_id?: unknown } | undefined : undefined;
+      if (result.error || typeof saved?.character_id !== "string") throw new Error("Unable to create integration fixture.");
+      return saved.character_id;
     };
 
     pjId = await createCharacter("pj", playerId);
@@ -119,11 +128,24 @@ describe.skipIf(!explicitlyEnabled)("character persistence and RLS (dedicated Su
     const npc = await player.from("characters").select("id").eq("id", npcId);
     const unlinked = await player.from("characters").select("id").eq("id", unlinkedPjId);
     const notes = await player.from("gm_notes").select("content").eq("character_id", pjId);
+    const notesWrite = await player.from("gm_notes")
+      .insert({ character_id: pjId, author_id: playerId, content: "unauthorized integration note" })
+      .select("id");
 
     expect(own.data?.map((row) => row.id)).toEqual([pjId]);
     expect(npc.data).toEqual([]);
     expect(unlinked.data).toEqual([]);
     expect(notes.data).toEqual([]);
+    expect(notesWrite.error || notesWrite.data?.length === 0).toBe(true);
+  });
+
+  it("increments the parent version for direct authorized related-table writes", async () => {
+    const before = await readCharacterVersion(pjId);
+    const write = await player.from("character_player_data")
+      .update({ appearance: "direct authorized integration edit" })
+      .eq("character_id", pjId);
+    expect(write.error).toBeNull();
+    expect(await readCharacterVersion(pjId)).toBeGreaterThan(before);
   });
 
   it("authorizes private portrait uploads and signed URLs by linked character", async () => {
@@ -140,6 +162,13 @@ describe.skipIf(!explicitlyEnabled)("character persistence and RLS (dedicated Su
       { upsert: true, contentType: "image/webp" },
     );
     expect(masterImage.error).toBeNull();
+
+    const versionBeforePortraitPath = await readCharacterVersion(pjId);
+    const portraitPath = await player.from("character_player_data")
+      .update({ portrait_path: `${pjId}/portrait` })
+      .eq("character_id", pjId);
+    expect(portraitPath.error).toBeNull();
+    expect(await readCharacterVersion(pjId)).toBe(versionBeforePortraitPath);
 
     const ownSignedUrl = await player.storage.from("character-portraits").createSignedUrl(`${pjId}/portrait`, 60);
     const npcSignedUrl = await player.storage.from("character-portraits").createSignedUrl(`${npcId}/portrait`, 60);
@@ -189,6 +218,7 @@ describe.skipIf(!explicitlyEnabled)("character persistence and RLS (dedicated Su
       p_items: [],
       p_conditions: [],
       p_gm_notes: null,
+      p_expected_version: await readCharacterVersion(pjId),
     });
     expect(saved.error).toBeNull();
 
@@ -200,6 +230,51 @@ describe.skipIf(!explicitlyEnabled)("character persistence and RLS (dedicated Su
     expect(verifiedLanguages.data?.mechanical_data.languages).toEqual({
       imperialKnown: true, nativeDialect: "caenori", additionalLanguages: ["galanor", "idioma-personalizado"],
     });
+  });
+
+  it("accepts only one of two saves based on the same expected version", async () => {
+    const expectedVersion = await readCharacterVersion(pjId);
+    const attempt = (name: string) => master.rpc("save_character_bundle", {
+      p_character_id: pjId,
+      p_character: {
+        name,
+        age: "manual",
+        character_type: "pj",
+        status: "rascunho",
+        player_id: playerId,
+        mechanical_data: { attributes: { fisico: name } },
+      },
+      p_player_data: null,
+      p_items: null,
+      p_conditions: null,
+      p_gm_notes: null,
+      p_expected_version: expectedVersion,
+    });
+    const results = await Promise.all([attempt("concurrent-save-a"), attempt("concurrent-save-b")]);
+    expect(results.filter((result) => !result.error)).toHaveLength(1);
+    expect(results.filter((result) => result.error?.code === "40001")).toHaveLength(1);
+  });
+
+  it("rejects a direct legacy RPC call that omits the expected version", async () => {
+    const before = await master.from("characters").select("name, version").eq("id", pjId).single();
+    const rejected = await master.rpc("save_character_bundle", {
+      p_character_id: pjId,
+      p_character: {
+        name: "stale legacy write must not apply",
+        age: "manual",
+        character_type: "pj",
+        status: "rascunho",
+        player_id: playerId,
+        mechanical_data: {},
+      },
+      p_player_data: null,
+      p_items: null,
+      p_conditions: null,
+      p_gm_notes: null,
+    });
+    expect(rejected.error?.code).toBe("22023");
+    const after = await master.from("characters").select("name, version").eq("id", pjId).single();
+    expect(after.data).toEqual(before.data);
   });
 
   it("persists all player-authorized fields and preserves zero values", async () => {
@@ -215,6 +290,7 @@ describe.skipIf(!explicitlyEnabled)("character persistence and RLS (dedicated Su
       p_items: [],
       p_conditions: [],
       p_gm_notes: null,
+      p_expected_version: await readCharacterVersion(pjId),
     });
     expect(masterSeed.error).toBeNull();
 
@@ -237,6 +313,7 @@ describe.skipIf(!explicitlyEnabled)("character persistence and RLS (dedicated Su
       p_items: [{ item_name: "espada-longa", details: "equipamento atualizado", quantity: "0", is_equipped: false, durability_current: "0", durability_max: "10" }],
       p_conditions: [{ condition_name: "sangrando", intensity: "2", details: "intensidade editada" }],
       p_gm_notes: null,
+      p_expected_version: await readCharacterVersion(pjId),
     });
     expect(saved.error).toBeNull();
     expect(saved.data).toBe(pjId);
@@ -291,6 +368,7 @@ describe.skipIf(!explicitlyEnabled)("character persistence and RLS (dedicated Su
       p_items: [{ quantity: "not-numeric" }],
       p_conditions: [],
       p_gm_notes: null,
+      p_expected_version: await readCharacterVersion(pjId),
     });
     expect(failed.error).not.toBeNull();
 
@@ -330,9 +408,10 @@ describe.skipIf(!explicitlyEnabled)("character persistence and RLS (dedicated Su
       p_items: [{ item_name: "escudo", details: "editado", quantity: "0", is_equipped: true, durability_current: "0", durability_max: "10" }],
       p_conditions: [{ condition_name: "condição editada", intensity: "2", details: "manual" }],
       p_gm_notes: null,
+      p_expected_version: await readCharacterVersion(pjId),
     });
     expect(saved.error).toBeNull();
-    expect(saved.data).toBe(pjId);
+    expect(saved.data?.[0]?.character_id).toBe(pjId);
 
     const own = await master.from("characters").select("id, created_by, name, age, character_type, status, player_id, mechanical_data").eq("id", pjId).single();
     expect(own.data).toMatchObject({
@@ -392,5 +471,58 @@ describe.skipIf(!explicitlyEnabled)("character persistence and RLS (dedicated Su
     npcId = "";
     const missing = await master.from("characters").select("id").eq("id", deleted.data.id).maybeSingle();
     expect(missing.data).toBeNull();
+  });
+
+  it.skipIf(!testServiceRoleKey)("revoking a disposable Auth user preserves the ficha and clears its player link", async () => {
+    const admin = createClient(process.env.SUPABASE_TEST_URL!, testServiceRoleKey!, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const email = `integration-${crypto.randomUUID()}@example.test`;
+    const created = await admin.auth.admin.createUser({
+      email,
+      password: `Test-${crypto.randomUUID()}-aA9!`,
+      email_confirm: true,
+    });
+    if (created.error || !created.data.user) throw new Error("Unable to create disposable Auth revocation fixture.");
+    const disposablePlayerId = created.data.user.id;
+    let characterIdToPreserve: string | null = null;
+    try {
+      const fixture = await master.rpc("save_character_bundle", {
+        p_character_id: null,
+        p_character: {
+          name: `integration-revocation-${crypto.randomUUID()}`,
+          age: "manual",
+          character_type: "pj",
+          status: "rascunho",
+          player_id: disposablePlayerId,
+          mechanical_data: {},
+        },
+        p_player_data: { appearance: "preserve-after-revocation" },
+        p_items: [],
+        p_conditions: [],
+        p_gm_notes: null,
+        p_expected_version: 0,
+      });
+      const saved = Array.isArray(fixture.data) ? fixture.data[0] as { character_id?: unknown } | undefined : undefined;
+      if (fixture.error || typeof saved?.character_id !== "string") throw new Error("Unable to create disposable character fixture.");
+      characterIdToPreserve = saved.character_id;
+
+      const removed = await admin.auth.admin.deleteUser(disposablePlayerId);
+      expect(removed.error).toBeNull();
+      const preserved = await master.from("characters")
+        .select("id, player_id")
+        .eq("id", characterIdToPreserve)
+        .single();
+      expect(preserved.error).toBeNull();
+      expect(preserved.data).toEqual({ id: characterIdToPreserve, player_id: null });
+      const details = await master.from("character_player_data")
+        .select("appearance")
+        .eq("character_id", characterIdToPreserve)
+        .single();
+      expect(details.data?.appearance).toBe("preserve-after-revocation");
+    } finally {
+      if (characterIdToPreserve) await master.from("characters").delete().eq("id", characterIdToPreserve);
+      await admin.auth.admin.deleteUser(disposablePlayerId);
+    }
   });
 });

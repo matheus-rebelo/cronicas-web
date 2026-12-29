@@ -50,6 +50,9 @@ if ($missing.Count -gt 0) {
 }
 
 $uri = [Uri]$env:SUPABASE_TEST_URL
+if ($uri.AbsolutePath -ne "/" -or $uri.Query -or $uri.Fragment) {
+  throw "SUPABASE_TEST_URL must be the project origin only; paths, query strings, and fragments are refused."
+}
 $projectRef = $env:SUPABASE_TEST_PROJECT_REF
 $isLocal = $uri.Host -in @("127.0.0.1", "localhost") -and $uri.Port -eq 54321
 if ($isLocal) {

@@ -23,4 +23,16 @@ describe("optimistic character concurrency migration", () => {
     expect(sql).toContain("Initial character version marker is required");
     expect(sql).toContain("pg_trigger_depth() > 1");
   });
+
+  it("resolves output-variable/table-column ambiguity without changing the RPC signature", () => {
+    const sql = readFileSync(
+      resolve(process.cwd(), "supabase/migrations/20261228160000_fix_character_concurrency_rpc_ambiguity.sql"),
+      "utf8",
+    );
+    expect(sql).toContain("save_character_bundle(uuid,jsonb,jsonb,jsonb,jsonb,jsonb,integer)");
+    expect(sql).toContain("#variable_conflict use_column");
+    expect(sql).toContain("pg_get_functiondef");
+    expect(sql).toContain("execute v_fixed_definition");
+    expect(sql).not.toMatch(/\b(insert|update|delete|truncate)\s+public\.(characters|character_items|character_conditions|character_player_data|gm_notes)\b/i);
+  });
 });

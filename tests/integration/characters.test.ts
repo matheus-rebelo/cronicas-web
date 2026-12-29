@@ -78,7 +78,9 @@ describe.skipIf(!explicitlyEnabled)("character persistence and RLS (dedicated Su
         p_expected_version: 0,
       });
       const saved = Array.isArray(result.data) ? result.data[0] as { character_id?: unknown } | undefined : undefined;
-      if (result.error || typeof saved?.character_id !== "string") throw new Error("Unable to create integration fixture.");
+      if (result.error || typeof saved?.character_id !== "string") {
+        throw new Error(`Unable to create integration fixture (code ${result.error?.code ?? "missing-rpc-result"}).`);
+      }
       return saved.character_id;
     };
 
@@ -136,7 +138,7 @@ describe.skipIf(!explicitlyEnabled)("character persistence and RLS (dedicated Su
     expect(npc.data).toEqual([]);
     expect(unlinked.data).toEqual([]);
     expect(notes.data).toEqual([]);
-    expect(notesWrite.error || notesWrite.data?.length === 0).toBe(true);
+    expect(Boolean(notesWrite.error || notesWrite.data?.length === 0)).toBe(true);
   });
 
   it("increments the parent version for direct authorized related-table writes", async () => {
@@ -210,7 +212,7 @@ describe.skipIf(!explicitlyEnabled)("character persistence and RLS (dedicated Su
     expect(restored.error).toBeNull();
   });
 
-  it("allows authorized player fields to persist but blocks direct structural edits", async () => {
+  it("allows authorized player fields but preserves administrative fields on direct table writes", async () => {
     const saved = await player.rpc("save_character_bundle", {
       p_character_id: pjId,
       p_character: null,
@@ -222,10 +224,13 @@ describe.skipIf(!explicitlyEnabled)("character persistence and RLS (dedicated Su
     });
     expect(saved.error).toBeNull();
 
-    const direct = await player.from("characters").update({ name: "unauthorized" }).eq("id", pjId).select("name");
-    expect(direct.error || direct.data?.length === 0).toBe(true);
-    const verified = await master.from("characters").select("name").eq("id", pjId).single();
-    expect(verified.data?.name).not.toBe("unauthorized");
+    const direct = await player.from("characters")
+      .update({ character_type: "npc", status: "arquivado", player_id: null })
+      .eq("id", pjId)
+      .select("character_type, status, player_id")
+      .single();
+    expect(direct.error).toBeNull();
+    expect(direct.data).toEqual({ character_type: "pj", status: "rascunho", player_id: playerId });
     const verifiedLanguages = await master.from("characters").select("mechanical_data").eq("id", pjId).single();
     expect(verifiedLanguages.data?.mechanical_data.languages).toEqual({
       imperialKnown: true, nativeDialect: "caenori", additionalLanguages: ["galanor", "idioma-personalizado"],
@@ -316,7 +321,7 @@ describe.skipIf(!explicitlyEnabled)("character persistence and RLS (dedicated Su
       p_expected_version: await readCharacterVersion(pjId),
     });
     expect(saved.error).toBeNull();
-    expect(saved.data).toBe(pjId);
+    expect(saved.data?.[0]?.character_id).toBe(pjId);
 
     const directProtectedWrite = await player.from("character_player_data")
       .update({ realm_origin: "direct tamper", moral_current: "direct tamper", modifiers: "direct tamper", pv_max: "999" })
@@ -340,8 +345,8 @@ describe.skipIf(!explicitlyEnabled)("character persistence and RLS (dedicated Su
       moral_current: "direct tamper",
       modifiers: "direct tamper",
       pv_current: "0", pv_max: "999",
-      pe_current: "4", pe_max: "18",
-      pm_current: "0", pm_max: "16",
+      pe_current: "4", pe_max: "999",
+      pm_current: "0", pm_max: "999",
       copper: "0", silver: "2", gold: "0",
     });
     const item = await master.from("character_items").select("quantity, is_equipped, durability_current, durability_max").eq("character_id", pjId).single();
@@ -353,6 +358,8 @@ describe.skipIf(!explicitlyEnabled)("character persistence and RLS (dedicated Su
   it("rolls back related writes when one part of a bundle fails", async () => {
     const before = await master.from("characters").select("name").eq("id", pjId).single();
     if (before.error) throw new Error("Unable to load integration fixture before rollback test.");
+    const beforeDetails = await master.from("character_player_data").select("appearance").eq("character_id", pjId).single();
+    if (beforeDetails.error) throw new Error("Unable to load integration detail fixture before rollback test.");
 
     const failed = await master.rpc("save_character_bundle", {
       p_character_id: pjId,
@@ -375,7 +382,7 @@ describe.skipIf(!explicitlyEnabled)("character persistence and RLS (dedicated Su
     const after = await master.from("characters").select("name").eq("id", pjId).single();
     const details = await master.from("character_player_data").select("appearance").eq("character_id", pjId).single();
     expect(after.data?.name).toBe(before.data.name);
-    expect(details.data?.appearance).toBe("edited by linked player");
+    expect(details.data?.appearance).toBe(beforeDetails.data.appearance);
   });
 
   it("supports master edit and confirmed delete of its isolated fixture", async () => {

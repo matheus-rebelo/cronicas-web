@@ -143,8 +143,10 @@ As políticas finais devem corresponder à matriz atual do README: o jogador pod
 ## 9. Testes de integração isolados
 
 1. Crie um projeto Supabase separado e descartável, sem copiar dados, usuários, retratos ou chaves de produção. Supabase local via CLI também serve se configurado com Auth, PostgreSQL e Storage.
-2. Aplique em ordem as migrations `20261227150000`, `20261227160000`, `20261227170000`, `20261227180000`, `20261227190000`, `20261228120000`, `20261228130000`, `20261228140000`, `20261228150000`. Migration 12 é intermediária/restritiva; 13/14 restauram e estabelecem a matriz final; 15 instala CAS. Em produção, 12 não foi aplicada manualmente e 13/14 foram reportadas aplicadas. Não tente reconciliar produção executando migrations sem revisão e backup.
-3. Crie usuários descartáveis de mestre/jogador no Auth Dashboard. Confirme perfil jogador criado pelo trigger e promova somente o mestre do projeto de teste pelo SQL de provisionamento do README. Crie outro jogador para a verificação opcional de transferência.
+2. Preencha `.env.test.local` com URL/ref, keys e connection string exclusivamente de teste. Scripts validam que ref da URL/connection string coincide com o ref de teste e difere do ref de produção.
+3. Execute `powershell -ExecutionPolicy Bypass -File scripts/check-test-apis.ps1`; Auth health, rota Data API e leitura Auth Admin devem retornar sucesso antes de preparar contas.
+4. Em banco novo, execute `powershell -ExecutionPolicy Bypass -File scripts/apply-test-migrations.ps1`. O script usa `psql` com senha em variável de processo, exige banco de aplicação vazio, aplica as dez migrations em ordem, cada uma com transação e ledger. Em projeto de teste que já tem exatamente as migrations 01–15, use `scripts/apply-test-followup-migration.ps1` para aplicar somente a 16; o script recusa qualquer outro histórico e não reaplica migrations.
+5. Execute `node scripts/prepare-supabase-test-accounts.mjs`. Cria/ajusta três contas confirmadas via Auth Admin, sem enviar e-mail, e define um mestre/dois jogadores apenas no projeto de teste.
 4. Defina as variáveis abaixo apenas no ambiente local, nunca no repositório. A chave deve ser publishable/anon do projeto descartável.
 
 ```text
@@ -152,6 +154,7 @@ CRONICAS_ALLOW_SUPABASE_INTEGRATION_TESTS=YES_USE_DEDICATED_TEST_PROJECT
 SUPABASE_TEST_URL=<URL do projeto descartável>
 SUPABASE_TEST_PUBLISHABLE_KEY=<chave pública do projeto descartável>
 SUPABASE_TEST_SERVICE_ROLE_KEY=<chave service role exclusiva do projeto descartável>
+SUPABASE_TEST_DB_URL=<connection string exclusiva do projeto descartável>
 SUPABASE_TEST_MASTER_EMAIL=<email sintético do mestre>
 SUPABASE_TEST_MASTER_PASSWORD=<senha exclusiva de teste>
 SUPABASE_TEST_PLAYER_EMAIL=<email sintético do jogador>
@@ -162,9 +165,11 @@ SUPABASE_TEST_PROJECT_REF=<ref correspondente à URL>
 SUPABASE_PRODUCTION_PROJECT_REF=<ref de produção obrigatório para o bloqueio>
 ```
 
-Execute `powershell -ExecutionPolicy Bypass -File scripts/test-supabase-integration.ps1`. O script valida variáveis, URL/ref, exige o ref de produção para comparação, recusa qualquer igualdade e exige digitação do ref de teste e confirmação destrutiva. Os testes criam fixtures UUID e um usuário Auth descartável para revogação, e tentam limpar os dados em `finally`/`afterAll`; uma interrupção pode deixar registros, por isso use projeto descartável e remova-o ao final. Cobertura inclui persistência, isolamento, escrita direta, transferência, revogação Auth, preservação de ficha, atomicidade e concorrência.
+Execute `powershell -ExecutionPolicy Bypass -File scripts/test-supabase-integration.ps1`. O script valida variáveis, URL/ref, exige o ref de produção para comparação, recusa qualquer igualdade e exige digitação do ref de teste e confirmação destrutiva. Os testes criam fixtures UUID e um usuário Auth descartável para revogação, e tentam limpar os dados em `finally`/`afterAll`; uma interrupção pode deixar registros. Após os testes, `node scripts/cleanup-supabase-test-accounts.mjs` remove somente personagens `integration-%`, retratos correspondentes e as três contas configuradas; aborta se encontrar personagens com outros nomes.
 
-Supabase local via CLI requer Docker, que não estava disponível nesta execução. Para ambiente remoto isolado gratuito, crie projeto de teste independente no Dashboard, aplique as migrations, crie três contas de teste e promova apenas o mestre de teste pelo procedimento do README. A service role do projeto descartável é exigida somente para a fixture de revogação; nunca use essa chave em produção ou navegador.
+Supabase local via CLI requer Docker, que não estava disponível nesta execução. A CLI 3.8.0 foi obtida via `npx` sem alteração de dependências e `psql` local foi usado para o banco remoto de teste. A service role do projeto descartável é exigida para preparar contas e a fixture de revogação; nunca use essa chave em produção ou navegador.
+
+Estado da execução do Incremento 06.2: as dez migrations foram aplicadas e registradas no ledger de `cronicas-web-test`; o preflight confirmou schema de aplicação vazio antes da primeira aplicação. Após corrigir a URL base, Auth, Data API e Auth Admin responderam com sucesso. A primeira integração encontrou SQLSTATE `42702`: os output variables `character_id`/`version` da RPC conflitavam com colunas não qualificadas. A nova migration `20261228160000_fix_character_concurrency_rpc_ambiguity.sql` instala `#variable_conflict use_column` sem alterar dados. Migration 16 foi aplicada uma única vez, e os 15 testes de integração passaram. Depois executei o cleanup: zero personagens residuais e remoção das três contas fictícias. Nenhuma operação foi feita em produção.
 
 ## 10. Verificação read-only do banco
 
@@ -212,6 +217,6 @@ Assim, a base local está tecnicamente saudável, mas v1.0.0 ainda depende de ap
 1. Em projeto Supabase descartável, aplique a sequência completa até `20261228150000` e execute `scripts/test-supabase-integration.ps1` com as credenciais sintéticas; confirme que os testes de revogação e corrida concorrente não foram ignorados.
 2. Gere e valide um backup privado de banco e objetos; faça restauração apenas em outro projeto isolado. Nunca no projeto de produção.
 3. No SQL Editor de produção, execute e salve os resultados dos blocos read-only de `auditoria-banco-producao.sql`. Compare definitions, não apenas migration ledger. Nenhum resultado foi obtido automaticamente nesta execução.
-4. Com backup validado, janela curta e autorização explícita do operador, aplique **somente** `20261228150000_add_character_optimistic_concurrency.sql` em produção. Não aplique retroativamente a migration 12. Ela substitui a assinatura/retorno RPC e adiciona a coluna/triggers.
-5. Publique logo em seguida o deploy com este contrato RPC. Durante a janela entre migration e deploy, versão antiga não grava e a nova aplicação ainda não deve receber tráfego; o default da RPC rejeita chamadas antigas sem versão, sem persistir. Depois do deploy, confirme carregamento e salvamento autorizado com contas de teste aprovadas, conflito entre duas sessões, segurança de notas/Storage e logs sanitizados.
+4. Com backup validado, janela curta e autorização explícita do operador, aplique em ordem `20261228150000_add_character_optimistic_concurrency.sql` e `20261228160000_fix_character_concurrency_rpc_ambiguity.sql` em produção. Não aplique retroativamente a migration 12. A 15 adiciona versão/contrato CAS; a 16 corrige a resolução de nomes da RPC.
+5. Publique logo em seguida o deploy com este contrato RPC. Durante a janela entre migrations e deploy, versão antiga não grava e a nova aplicação ainda não deve receber tráfego; o default da RPC rejeita chamadas antigas sem versão, sem persistir. Depois do deploy, confirme carregamento e salvamento autorizado com contas de teste aprovadas, conflito entre duas sessões, segurança de notas/Storage e logs sanitizados.
 6. Faça revisão visual autenticada nas larguras 360, 390, 768, 1024 e desktop. Só depois de validação integrada e restore ensaiado decidir o tag/release v1.0.0.

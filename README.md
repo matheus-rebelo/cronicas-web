@@ -150,7 +150,7 @@ O backlog candidato em [`docs/backlog.md`](docs/backlog.md) é histórico e não
 
 - [Regras do RPG](docs/regras-do-rpg.md): referência autoral de regras e mecânicas.
 - [Arquitetura](docs/arquitetura.md): stack, estrutura, dados, segurança, testes e implantação.
-- [Auditoria read-only de produção](docs/auditoria-banco-producao.sql): consultas SELECT para comparar o estado efetivo sem retornar conteúdo de contas/fichas.
+- [Auditoria read-only de produção](docs/auditoria-banco-producao.sql): uma consulta SELECT que retorna a auditoria consolidada em JSON sem conteúdo de contas/fichas.
 - [Design e interface](docs/design-e-interface.md): visual, telas, navegação e fluxos essenciais.
 - [AGENTS.md](AGENTS.md): instruções de desenvolvimento.
 - [CHANGELOG.md](CHANGELOG.md): histórico.

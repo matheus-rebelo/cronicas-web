@@ -177,7 +177,7 @@ Revisão visual autenticada com Chromium/Playwright: 45 combinações de nove p�
 
 ## 10. Verificação read-only do banco
 
-Use os blocos independentes em [`auditoria-banco-producao.sql`](auditoria-banco-producao.sql) no SQL Editor do projeto correto. Todos são `SELECT`; não execute nenhuma migration ou operação de escrita. O arquivo verifica tabelas/colunas/RLS, policies, privilégios efetivos de `anon`/`authenticated`/`service_role`, funções/RPCs e modos de segurança, triggers ativos, constraints/FKs/ações de exclusão, índices, bucket/policy Storage e ledger opcional. Nenhuma consulta retorna dados de contas ou fichas. O ledger pode não refletir as migrations 13/14 executadas manualmente; priorize as definições efetivas.
+Execute uma única instrução em [`auditoria-banco-producao.sql`](auditoria-banco-producao.sql) no SQL Editor do projeto correto. Ela retorna uma única célula JSON estruturada com tabelas/colunas/RLS, policies, privilégios efetivos de `anon`/`authenticated`/`service_role`, funções/RPCs e modos de segurança, triggers, constraints/FKs, índices, bucket/policies Storage, RLS de `storage.objects` e ledger opcional. Não retorna dados de contas/fichas e não faz escrita. O ledger ausente é informado dentro do JSON; as definições efetivas seguem sendo a fonte principal porque SQL foi aplicado manualmente.
 
 ## 11. Concorrência e integridade
 
@@ -208,6 +208,37 @@ O backup de Storage contém bytes do bucket privado e preserva paths relativos. 
 Com fixtures sintéticas do projeto de teste, executei `scripts/backup-supabase.ps1`, verifiquei o dump custom e cinco objetos Storage, e restaurei as linhas públicas com `scripts/verify-local-backup-restore.ps1` num PostgreSQL local temporário. As contagens SQL corresponderam e os cinco arquivos restaurados tiveram hashes iguais. Um primeiro restore integral de DDL encontrou o parâmetro Supabase/PostgreSQL `pg_attver`, não aceito pelo PostgreSQL local; o teste foi ajustado para recriar schema via migrations e restaurar apenas dados. Isso valida a restauração local de `public` e cópia dos bytes, não a recriação de usuários/configuração Auth nem upload de volta a um bucket Supabase.
 
 ## 13. Limitações e prontidão v1.0.0
+
+### Resultado da auditoria read-only de produção
+
+Com base no CSV fornecido pelo responsável e na confirmação complementar de RLS em `storage.objects`, os seis objetos públicos esperados existem com RLS habilitado; policies de perfis, mestre, jogador, notas e retratos correspondem às migrations 01–14; constraints/FKs/índices e bucket privado correspondem ao schema atual. `anon` não tem privilégios nas tabelas públicas; embora tenha grants de tabela em `storage.objects`, a confirmação de RLS habilitado faz as policies ativas serem aplicadas. `service_role` possui `BYPASSRLS` e deve permanecer server-only. O ledger ausente é esperado para o histórico manual.
+
+Também é esperado no estado anterior ao deploy que `characters.version`, os triggers de versionamento e o RPC de sete argumentos ainda estejam ausentes: migrations 15/16 não foram aplicadas. Nenhuma divergência inesperada nos objetos cobertos pelo relatório foi identificada. Essa comparação usou o relatório salvo; não foi feita nova conexão remota. O primeiro CSV não continha o estado RLS de Storage; a confirmação complementar do responsável resolveu essa lacuna.
+
+### Comandos de revisão e publicação no GitHub
+
+Executar localmente, antes de stage:
+
+```powershell
+npm.cmd run typecheck
+npm.cmd run lint
+npm.cmd test
+npm.cmd audit --audit-level=low
+git diff --check
+```
+
+Os arquivos permitidos para este commit são explicitamente:
+
+```powershell
+git add README.md CHANGELOG.md docs/arquitetura.md docs/auditoria-banco-producao.sql scripts/validate-audit-json.ps1 tests/integration/production-database-audit.test.ts
+git diff --cached --check
+git diff --cached --name-only
+git status --short
+git commit -m "Incremento 06.3 — preparação da publicação 1.0.0"
+git push origin main
+```
+
+Antes do commit, confirmar que `.env.test.local`, `.env.backup.local`, relatórios CSV privados, dumps, diretórios de backup e capturas temporárias não aparecem no stage. Os dois `.env` são ignorados; não usar `git add -f` nem `git add -A` para esta publicação.
 
 - O banco de produção não foi consultado nem modificado; estado remoto de migrations/policies/grants/triggers permanece pendente de auditoria read-only.
 - Os 15 testes de integração hospedados passaram no projeto de teste; na suíte padrão continuam opt-in e aparecem como skipped sem a flag/env de integração.

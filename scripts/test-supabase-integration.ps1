@@ -1,5 +1,35 @@
 $ErrorActionPreference = "Stop"
 
+# Load only the dedicated ignored test env file. Never print secret values.
+$envFile = Join-Path $PSScriptRoot "..\.env.test.local"
+$allowedEnvNames = @(
+  "SUPABASE_TEST_URL",
+  "SUPABASE_TEST_PROJECT_REF",
+  "SUPABASE_TEST_PUBLISHABLE_KEY",
+  "SUPABASE_TEST_SERVICE_ROLE_KEY",
+  "SUPABASE_TEST_DB_URL",
+  "SUPABASE_TEST_MASTER_EMAIL",
+  "SUPABASE_TEST_MASTER_PASSWORD",
+  "SUPABASE_TEST_PLAYER_EMAIL",
+  "SUPABASE_TEST_PLAYER_PASSWORD",
+  "SUPABASE_TEST_SECOND_PLAYER_EMAIL",
+  "SUPABASE_TEST_SECOND_PLAYER_PASSWORD",
+  "SUPABASE_PRODUCTION_PROJECT_REF"
+)
+if (Test-Path -LiteralPath $envFile -PathType Leaf) {
+  foreach ($line in Get-Content -LiteralPath $envFile) {
+    if ($line -match '^\s*#' -or $line -match '^\s*$') { continue }
+    if ($line -notmatch '^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$') { throw "Invalid line in .env.test.local; expected KEY=VALUE." }
+    $name = $Matches[1]
+    if ($name -notin $allowedEnvNames) { throw "Unexpected variable name in .env.test.local: $name" }
+    $value = $Matches[2]
+    if ($value.Length -ge 2 -and (($value.StartsWith('"') -and $value.EndsWith('"')) -or ($value.StartsWith("'") -and $value.EndsWith("'")))) {
+      $value = $value.Substring(1, $value.Length - 2)
+    }
+    [Environment]::SetEnvironmentVariable($name, $value, "Process")
+  }
+}
+
 $required = @(
   "SUPABASE_TEST_URL",
   "SUPABASE_TEST_PUBLISHABLE_KEY",

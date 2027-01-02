@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { emptyCharacterEditorValue } from "@/types/characters";
-import { TRAINING_ABILITY_CATALOG } from "@/data/rpg-catalogs";
+import { SKILL_CATALOG, TRAINING_ABILITY_CATALOG } from "@/data/rpg-catalogs";
 
 const mocks = vi.hoisted(() => ({
   savePlayerCharacter: vi.fn(),
@@ -41,6 +41,7 @@ describe("CharacterEditor player interaction", () => {
 
   afterEach(() => {
     cleanup();
+    vi.restoreAllMocks();
   });
 
   function renderPlayer() {
@@ -164,5 +165,73 @@ describe("CharacterEditor player interaction", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("Outra sessão alterou esta ficha");
     expect((screen.getByLabelText("Nome") as HTMLInputElement).value).toBe("Minha edição local");
     expect(screen.getByRole("button", { name: "Descartar alterações locais e recarregar" })).toBeTruthy();
+  });
+
+  it("keeps an unsaved edit when navigation is canceled", async () => {
+    const user = userEvent.setup();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    renderPlayer();
+    const name = screen.getByLabelText("Nome");
+    await user.type(name, "Edição local mantida");
+    await waitFor(() => expect(screen.getByText("Há alterações não salvas.")).toBeTruthy());
+    const link = document.createElement("a");
+    link.href = "/mestre";
+    link.textContent = "Navegar para outro painel";
+    document.body.appendChild(link);
+
+    await user.click(link);
+
+    expect(confirm).toHaveBeenCalledOnce();
+    expect((name as HTMLInputElement).value).toBe("Edição local mantida");
+    expect(window.location.pathname).not.toBe("/mestre");
+    link.remove();
+  });
+
+  it("does not navigate back when a successful new-character save clears the unsaved-change guard", async () => {
+    const user = userEvent.setup();
+    const historyBack = vi.spyOn(window.history, "back").mockImplementation(() => undefined);
+    mocks.saveMasterCharacter.mockResolvedValueOnce({ ok: true, id: characterId, version: 1 });
+    render(<CharacterEditor initial={{ ...emptyCharacterEditorValue, id: null }} mode="mestre" />);
+    await user.type(screen.getByLabelText("Nome"), "Ficha criada no teste");
+    await user.click(screen.getByRole("button", { name: "Salvar alterações" }));
+
+    await waitFor(() => expect(mocks.saveMasterCharacter).toHaveBeenCalledOnce());
+    await waitFor(() => expect(mocks.router.replace).toHaveBeenCalledWith(`/mestre/personagens/${characterId}`));
+    await waitFor(() => expect(screen.getByText("Alterações salvas.")).toBeTruthy());
+    expect(historyBack).not.toHaveBeenCalled();
+  });
+
+  it("resets editor state when the same route instance receives a different character", async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderPlayer();
+    await user.clear(screen.getByLabelText("Nome"));
+    await user.type(screen.getByLabelText("Nome"), "Alteração ainda não salva");
+    expect(screen.getByText("Há alterações não salvas.")).toBeTruthy();
+
+    const nextId = "44444444-4444-4444-8444-444444444444";
+    rerender(<CharacterEditor initial={{ ...emptyCharacterEditorValue, id: nextId, name: "Outro personagem" }} mode="jogador" />);
+    await waitFor(() => expect((screen.getByLabelText("Nome") as HTMLInputElement).value).toBe("Outro personagem"));
+    expect(screen.queryByText("Há alterações não salvas.")).toBeNull();
+  });
+
+  it("keeps the contextual learning-skill exclusion limited to origin skills", async () => {
+    const user = userEvent.setup();
+    const initial = {
+      ...emptyCharacterEditorValue,
+      id: characterId,
+      mechanics: {
+        ...emptyCharacterEditorValue.mechanics,
+        originSkills: [{ name: "etiqueta", die: "d8" }],
+      },
+    };
+    render(<CharacterEditor initial={initial} mode="jogador" />);
+    await user.click(screen.getAllByRole("button", { name: "Adicionar perícia" })[1]);
+    const learningField = document.getElementById("Distribuição de aprendizado-0-name");
+    expect(learningField).not.toBeNull();
+    await user.click(learningField!);
+    const listbox = screen.getByRole("listbox", { name: /Perícia — \d+ opções do catálogo/ });
+    expect(within(listbox).getAllByRole("option")).toHaveLength(SKILL_CATALOG.length - 1);
+    expect(within(listbox).queryByRole("option", { name: "Etiqueta" })).toBeNull();
+    expect(within(listbox).getByRole("option", { name: /^Natureza/ })).toBeTruthy();
   });
 });

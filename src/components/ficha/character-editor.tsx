@@ -105,6 +105,7 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
   const router = useRouter();
   const [form, setForm] = useState(initial);
   const [savedSnapshot, setSavedSnapshot] = useState(() => JSON.stringify(initial));
+  const currentCharacterId = useRef(initial.id);
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [feedbackIsError, setFeedbackIsError] = useState(false);
@@ -126,6 +127,24 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
     setSavedNewCharacterId(null);
     router.replace(`/mestre/personagens/${characterId}`);
   }, [router, savedNewCharacterId]);
+
+  useEffect(() => {
+    if (currentCharacterId.current === initial.id) return;
+    currentCharacterId.current = initial.id;
+    setForm(initial);
+    setSavedSnapshot(JSON.stringify(initial));
+    setPending(false);
+    setFeedback(null);
+    setFeedbackIsError(false);
+    setSaveConflict(false);
+    setGuideOpen(false);
+    setPortraitQueued(false);
+    setSavedNewCharacterId(null);
+    setEquipmentPicker(null);
+    setInventorySearch("");
+    setInventoryCategoryFilter("all");
+    savingRef.current = false;
+  }, [initial]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -193,7 +212,9 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
       document.removeEventListener("click", confirmLinkNavigation, true);
       document.removeEventListener("submit", confirmFormNavigation, true);
       if (window.history.state?.characterEditorUnsavedGuard === true) {
-        window.history.back();
+        const nextHistoryState = { ...window.history.state };
+        delete nextHistoryState.characterEditorUnsavedGuard;
+        window.history.replaceState(nextHistoryState, "", window.location.href);
       }
     };
   }, [dirty]);
@@ -502,7 +523,7 @@ export function CharacterEditor({ initial, mode, playerOptions = [] }: Character
 
   return (
     <div className={guideOpen ? "grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(340px,0.8fr)]" : "block"}>
-    <form data-character-editor="true" onSubmit={(event) => { event.preventDefault(); void save(); }} className="space-y-5">
+    <form key={form.id ?? "new-character"} data-character-editor="true" onSubmit={(event) => { event.preventDefault(); void save(); }} className="space-y-5">
       <div className="flex justify-end">
         <button type="button" aria-expanded={guideOpen} onClick={() => setGuideOpen((open) => !open)} className="min-h-11 rounded-md border border-[var(--border)] px-3 py-2 text-sm text-[var(--accent)] hover:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">
           {guideOpen ? "Ocultar guia de criação" : "Guia de Criação"}

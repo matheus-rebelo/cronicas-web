@@ -26,10 +26,10 @@ export function CreationGuide({ onClose }: { onClose: () => void }) {
           <p className="text-xs uppercase tracking-[0.2em] text-[var(--accent)]">Referência</p>
           <h2 id="creation-guide-title" className="mt-1 text-xl font-semibold">Guia de Criação</h2>
         </div>
-        <button type="button" onClick={onClose} aria-label="Fechar guia de criação" className="rounded-md border border-[var(--border)] px-2.5 py-1 text-sm hover:border-[var(--accent)]">Fechar</button>
+        <button type="button" onClick={onClose} aria-label="Fechar guia de criação" className="min-h-11 min-w-11 rounded-md border border-[var(--border)] px-3 py-2 text-sm hover:border-[var(--accent)]">Fechar</button>
       </div>
 
-      <div className="mt-5 max-h-[70vh] space-y-5 overflow-y-auto pr-2 text-sm leading-6">
+      <div className="mt-5 max-h-[70vh] max-h-[70dvh] space-y-5 overflow-y-auto overscroll-contain pr-2 text-sm leading-6">
         <section>
           <h3 className="font-semibold text-[var(--accent)]">Sistema das Crônicas · Nível 1</h3>
           <p>Use as etapas como orientação. O preenchimento permanece manual e pode ser ajustado pelo mestre.</p>

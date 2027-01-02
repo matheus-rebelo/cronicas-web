@@ -5,7 +5,7 @@ export function InfoHint({ text }: { text: string }) {
         type="button"
         aria-label={`Informação: ${text}`}
         title={text}
-        className="ml-1 inline-grid h-5 w-5 place-items-center rounded-full border border-[var(--border)] text-[11px] text-[var(--accent)] hover:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+        className="ml-1 inline-grid min-h-11 min-w-11 place-items-center rounded-full border border-[var(--border)] text-[11px] text-[var(--accent)] hover:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
       >
         i
       </button>

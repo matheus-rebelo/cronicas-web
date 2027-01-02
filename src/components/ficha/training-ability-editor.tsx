@@ -45,7 +45,7 @@ export function TrainingAbilityEditor({
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[var(--muted)]">
         <p>Habilidades selecionadas: <span className="font-semibold tabular-nums text-[var(--foreground)]">{selectedCount}</span>. Orientação inicial: três; escolhas adicionais e alterações manuais continuam permitidas.</p>
         {levels.length > 0 ? <label>Filtrar por nível
-          <select value={levelFilter} onChange={(event) => setLevelFilter(event.target.value)} className="ml-2 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-xs text-[var(--foreground)]">
+          <select value={levelFilter} onChange={(event) => setLevelFilter(event.target.value)} className="ml-2 min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--foreground)]">
             <option value="all">Todos</option>
             {levels.map((level) => <option key={level} value={String(level)}>Nível {level}</option>)}
           </select>
@@ -88,11 +88,11 @@ export function TrainingAbilityEditor({
                 {selectedAbility.cost ? ` · ${selectedAbility.cost}` : selectedAbility.type === "passiva" ? " · Passiva" : ""}
               </p> : null}
             </div>
-            {!readOnly ? <button type="button" onClick={() => onChange?.(shownEntries.filter((_, entryIndex) => entryIndex !== index))} className="text-left text-xs text-red-300 hover:text-red-200">Remover habilidade</button> : null}
+            {!readOnly ? <button type="button" onClick={() => onChange?.(shownEntries.filter((_, entryIndex) => entryIndex !== index))} className="min-h-11 rounded px-2 text-left text-xs text-red-300 hover:text-red-200">Remover habilidade</button> : null}
           </div>
         );
       })}
-      {!readOnly ? <button type="button" onClick={() => onChange?.([...shownEntries, { track: "", name: "" }])} className="rounded-md border border-[var(--border)] px-3 py-2 text-xs hover:border-[var(--accent)]">Adicionar habilidade de treinamento</button> : null}
+      {!readOnly ? <button type="button" onClick={() => onChange?.([...shownEntries, { track: "", name: "" }])} className="min-h-11 rounded-md border border-[var(--border)] px-3 py-2 text-xs hover:border-[var(--accent)]">Adicionar habilidade de treinamento</button> : null}
     </div>
   );
 }

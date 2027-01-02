@@ -255,4 +255,15 @@ describe("player portrait editing interaction", () => {
     await user.click(screen.getByRole("button", { name: "Carregar URL" }));
     expect((await screen.findByRole("alert")).textContent).toContain("Copiar imagem");
   });
+
+  it("closes the portrait lightbox with Escape and restores focus to its trigger", async () => {
+    const user = userEvent.setup();
+    render(<CharacterPortrait characterId={characterId} path={`${characterId}/portrait`} signedUrl="https://images.example/signed.png" characterName="PJ" ethnicity="" realmOfFormation="" level="" />);
+    const trigger = screen.getByRole("button", { name: "Ampliar retrato do personagem" });
+    await user.click(trigger);
+    expect(screen.getByRole("dialog", { name: "Retrato ampliado de PJ" })).toBeTruthy();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Retrato ampliado de PJ" })).toBeNull());
+    expect(document.activeElement).toBe(trigger);
+  });
 });

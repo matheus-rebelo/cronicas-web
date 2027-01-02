@@ -32,7 +32,7 @@ export function SkillEntryEditor({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="text-sm font-semibold">{label}</h4>
         {!readOnly ? (
-          <button type="button" onClick={() => onChange?.([...shownEntries, { name: "", die: "" }])} className="text-xs text-[var(--accent)] hover:text-amber-200">Adicionar perícia</button>
+          <button type="button" onClick={() => onChange?.([...shownEntries, { name: "", die: "" }])} className="min-h-11 rounded px-2 text-xs text-[var(--accent)] hover:text-amber-200">Adicionar perícia</button>
         ) : null}
       </div>
       {guidance ? <p className="text-xs leading-5 text-[var(--muted)]">{guidance}</p> : null}
@@ -48,7 +48,7 @@ export function SkillEntryEditor({
             readOnly={readOnly}
           />
           <DieSelector label="Grau manual" value={entry.die} disabled={readOnly} onChange={(value) => update(index, "die", value)} />
-          {!readOnly ? <button type="button" onClick={() => onChange?.(shownEntries.filter((_, entryIndex) => entryIndex !== index))} className="self-end text-left text-xs text-red-300 hover:text-red-200">Remover</button> : null}
+          {!readOnly ? <button type="button" onClick={() => onChange?.(shownEntries.filter((_, entryIndex) => entryIndex !== index))} className="min-h-11 self-end rounded px-2 text-left text-xs text-red-300 hover:text-red-200">Remover</button> : null}
         </div>
       ))}
     </div>

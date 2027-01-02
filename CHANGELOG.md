@@ -4,6 +4,14 @@ Alterações relevantes ficam agrupadas por incremento; a versão publicada é i
 
 ## Não lançado
 
+### v1.0.1
+
+- Corrigido o caminho de catálogos grandes: o seletor acessível abre com todas as opções elegíveis, pesquisa local por campo, restaura a lista ao limpar e reabre mesmo depois de uma seleção sem exigir novo foco. Mantido o filtro contextual legítimo de perícias de aprendizado que já aparecem nas perícias de origem.
+- Ajustados alvos de toque de controles de ajuda, perícias, habilidades, retrato e equipamento; campos comuns usam fonte de 16 px em telas pequenas para evitar zoom automático do Safari iOS. Listas indicam a quantidade disponível, rolam até 60dvh e abrem para cima quando falta espaço abaixo.
+- Editores reinicializam estado de formulário e componentes locais ao receber outra ficha. Corrigido o guard de navegação que podia chamar `history.back()` ao salvar e desfazer o redirecionamento após criar uma ficha. Modais de equipamento agora confinam foco e devolvem-no ao acionador; lightbox do retrato fecha com Escape e restaura foco.
+- Revisão responsiva com Chromium/Playwright e emulação touch em 320, 360, 375, 390, 414, 768, 1024 e 1440 px, mais paisagem 844×390. Sem overflow horizontal no harness; abertura (35 opções no catálogo completo), busca/limpeza, reabertura, seleção por toque e rolagem do modal passaram. Não foi criada dependência Playwright no projeto.
+- A reprodução local do seletor em andamento demonstrou que uma lista limitada a 18rem deixava aproximadamente cinco itens visíveis, embora o restante existisse na lista rolável; também foi encontrado o caso de reabertura após seleção com foco retido. Isso reproduz o sintoma visual, mas não prova a causa exata na versão publicada, cujo caminho usava `datalist` nativo. A lista própria agora mostra contagem e maior área rolável. O relato original em conta real não foi reproduzido em ambiente autenticado; não foram executadas operações Supabase nem alteradas permissões.
+
 ### Documentação
 
 - Criada a estrutura documental inicial e as instruções permanentes para agentes.

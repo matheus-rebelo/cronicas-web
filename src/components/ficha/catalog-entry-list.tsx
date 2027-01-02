@@ -29,10 +29,10 @@ export function CatalogEntryList({
             onChange={readOnly || !onChange ? undefined : (next) => onChange(values.map((item, itemIndex) => itemIndex === index ? next : item))}
             readOnly={readOnly}
           />
-          {!readOnly && onChange ? <button type="button" onClick={() => onChange(values.filter((_, itemIndex) => itemIndex !== index))} className="self-end text-left text-xs text-red-300 hover:text-red-200">Remover</button> : null}
+          {!readOnly && onChange ? <button type="button" onClick={() => onChange(values.filter((_, itemIndex) => itemIndex !== index))} className="min-h-11 self-end rounded px-2 text-left text-xs text-red-300 hover:text-red-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">Remover</button> : null}
         </div>
       ))}
-      {!readOnly && onChange ? <button type="button" onClick={() => onChange([...values, ""])} className="rounded-md border border-[var(--border)] px-3 py-2 text-xs hover:border-[var(--accent)]">Adicionar</button> : null}
+      {!readOnly && onChange ? <button type="button" onClick={() => onChange([...values, ""])} className="min-h-11 rounded-md border border-[var(--border)] px-3 py-2 text-xs hover:border-[var(--accent)]">Adicionar</button> : null}
     </div>
   );
 }

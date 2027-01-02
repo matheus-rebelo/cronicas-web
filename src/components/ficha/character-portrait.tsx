@@ -44,6 +44,8 @@ export const CharacterPortrait = forwardRef<CharacterPortraitHandle, CharacterPo
   const [dragActive, setDragActive] = useState(false);
   const [externalUrl, setExternalUrl] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const portraitButtonRef = useRef<HTMLButtonElement>(null);
+  const lightboxCloseRef = useRef<HTMLButtonElement>(null);
 
   const showFeedback = useCallback((message: string | null, isError = false) => {
     setFeedback(message);
@@ -347,6 +349,13 @@ export const CharacterPortrait = forwardRef<CharacterPortraitHandle, CharacterPo
     level.trim() ? { label: "Nível", value: level } : null,
   ].filter((item) => item !== null);
 
+  useEffect(() => {
+    if (!lightboxOpen) return;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : portraitButtonRef.current;
+    lightboxCloseRef.current?.focus();
+    return () => previousFocus?.focus();
+  }, [lightboxOpen]);
+
   return (
     <SectionCard title="Apresentação do personagem">
       <div className="grid items-center gap-5 sm:gap-7 lg:grid-cols-[minmax(15rem,22rem)_minmax(0,1fr)]">
@@ -363,7 +372,7 @@ export const CharacterPortrait = forwardRef<CharacterPortraitHandle, CharacterPo
           className={`relative mx-auto w-full max-w-[22rem] rounded-xl outline-none transition-shadow focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${dragActive ? "ring-2 ring-[var(--accent)] shadow-[0_0_0_4px_rgb(210_170_90_/_0.18)]" : ""}`}
         >
           {displayedUrl ? (
-            <button type="button" onClick={() => setLightboxOpen(true)} aria-label="Ampliar retrato do personagem" className="block w-full overflow-hidden rounded-xl border border-[var(--border)] bg-black/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">
+            <button ref={portraitButtonRef} type="button" onClick={() => setLightboxOpen(true)} aria-label="Ampliar retrato do personagem" className="block w-full overflow-hidden rounded-xl border border-[var(--border)] bg-black/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">
               {/* Supabase signed URLs are short-lived and vary by project; Storage still checks the session. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={displayedUrl} alt={`Retrato de ${displayName}`} className="aspect-[3/4] h-auto max-h-[34rem] w-full object-contain" />
@@ -430,12 +439,12 @@ export const CharacterPortrait = forwardRef<CharacterPortraitHandle, CharacterPo
                       void loadExternalUrl();
                     }
                   }}
-                  className="mt-1 min-h-10 w-full rounded-md border border-[var(--border)] bg-black/20 px-3 py-2 text-sm text-[var(--foreground)] outline-none focus:border-[var(--accent)] focus-visible:ring-2 focus-visible:ring-[var(--accent)] disabled:opacity-50"
+                  className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-black/20 px-3 py-2 text-base md:text-sm text-[var(--foreground)] outline-none focus:border-[var(--accent)] focus-visible:ring-2 focus-visible:ring-[var(--accent)] disabled:opacity-50"
                 />
               </label>
               <div className="flex flex-wrap gap-2">
-                <button type="button" disabled={pending} onClick={() => void loadExternalUrl()} className="min-h-10 rounded-md border border-[var(--border)] px-3 py-2 text-xs hover:border-[var(--accent)] disabled:opacity-50">Carregar URL</button>
-                <button type="button" disabled={pending} onClick={() => void loadClipboardImage()} className="min-h-10 rounded-md border border-[var(--border)] px-3 py-2 text-xs hover:border-[var(--accent)] disabled:opacity-50">Colar imagem da área de transferência</button>
+                <button type="button" disabled={pending} onClick={() => void loadExternalUrl()} className="min-h-11 rounded-md border border-[var(--border)] px-3 py-2 text-xs hover:border-[var(--accent)] disabled:opacity-50">Carregar URL</button>
+                <button type="button" disabled={pending} onClick={() => void loadClipboardImage()} className="min-h-11 rounded-md border border-[var(--border)] px-3 py-2 text-xs hover:border-[var(--accent)] disabled:opacity-50">Colar imagem da área de transferência</button>
               </div>
               <p className="text-xs leading-5 text-[var(--muted)]">A URL é carregada diretamente pelo navegador. Se a origem bloquear CORS, use “Copiar imagem” no site e depois cole-a na área do retrato.</p>
             </div>
@@ -446,10 +455,18 @@ export const CharacterPortrait = forwardRef<CharacterPortraitHandle, CharacterPo
         </div>
       </div>
 
-      {lightboxOpen && displayedUrl ? <div role="dialog" aria-modal="true" aria-label={`Retrato ampliado de ${displayName}`} className="fixed inset-0 z-[60] grid place-items-center bg-black/90 p-4" onClick={() => setLightboxOpen(false)}>
-        <button type="button" aria-label="Fechar retrato ampliado" className="absolute right-4 top-4 rounded-md border border-white/30 px-3 py-2 text-sm text-white">Fechar</button>
+      {lightboxOpen && displayedUrl ? <div role="dialog" aria-modal="true" aria-label={`Retrato ampliado de ${displayName}`} className="fixed inset-0 z-[60] grid place-items-center bg-black/90 p-4" onClick={(event) => { if (event.target === event.currentTarget) setLightboxOpen(false); }} onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          setLightboxOpen(false);
+        } else if (event.key === "Tab") {
+          event.preventDefault();
+          lightboxCloseRef.current?.focus();
+        }
+      }}>
+        <button ref={lightboxCloseRef} type="button" aria-label="Fechar retrato ampliado" onClick={() => setLightboxOpen(false)} className="absolute right-4 top-4 min-h-11 min-w-11 rounded-md border border-white/30 px-3 py-2 text-sm text-white">Fechar</button>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={displayedUrl} alt={`Retrato ampliado de ${displayName}`} className="max-h-[90vh] max-w-[95vw] object-contain" />
+        <img src={displayedUrl} alt={`Retrato ampliado de ${displayName}`} className="max-h-[90vh] max-h-[90dvh] max-w-[95vw] object-contain" />
       </div> : null}
     </SectionCard>
   );
